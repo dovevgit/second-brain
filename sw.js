@@ -1,6 +1,6 @@
 // service worker פשוט: מאפשר התקנה, ושומר את קבצי המסכים לפתיחה מהירה.
 // הנתונים עצמם תמיד מגיעים מהרשת.
-const CACHE = 'second-brain-v8';
+const CACHE = 'second-brain-v9';
 const SHELL = ['./', 'index.html', 'login.html', 'save.html', 'item.html', 'css/style.css',
   'js/common.js', 'js/supabase.js', 'js/config.js', 'manifest.json', 'icons/hero.svg', 'icons/icon-192.png'];
 
@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // קודם רשת, ואם אין חיבור, מהמטמון
   e.respondWith(
-    fetch(e.request)
+    // no-cache: תמיד בודקים מול השרת אם יש גרסה חדשה, ולא מסתפקים בזיכרון של הדפדפן
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
