@@ -126,3 +126,4 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (min-width: 900px) {
   .page { max-width: 720px; }
 }
+.btn.google { background: var(--white); color: var(--text); border: 1px solid var(--sand); margin-top: 0; }
