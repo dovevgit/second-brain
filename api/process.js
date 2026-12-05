@@ -12,7 +12,7 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 const SYSTEM = `אתה מסכם חומרי לימוד לספרייה אישית של מי שלומד להיות מיישם AI.
 כללים מחייבים:
 1. כתוב את התקציר רק ממה שמופיע בחומר בפועל. אל תוסיף ידע חיצוני ואל תנחש.
-2. אם אין לך גישה לתוכן עצמו (רק לכתובת או לכותרת), כתוב תקציר קצר של משפט אחד רק ממה שידוע, וסמן content_read כ-false. אל תמציא.
+2. אם אין לך גישה לתוכן עצמו, כתוב תקציר קצר של משפט אחד רק ממה שידוע, וסמן content_read כ-false. אל תמציא. גם דף התחברות, דף שגיאה, דף "לא נמצא" או הודעת עוגיות הם לא התוכן עצמו: במקרים האלה content_read הוא false.
 3. כתוב בעברית, גם כשהחומר באנגלית. מונחים טכניים ושמות של כלים השאר באנגלית.
 התקציר: 3 עד 5 משפטים קצרים וברורים. התגיות: 3 עד 6 מילים או צירופים קצרים. הנושא: אחד, קצר, ועדיף מתוך רשימת הנושאים הקיימים אם אחד מהם מתאים.`;
 
@@ -69,6 +69,7 @@ export default async function handler(req, res) {
     // 1. מה שולחים למודל
     const parts = [];
     let pageText = '';
+    let pageTitle = '';
     let source = '';
     if (item.kind === 'youtube') {
       parts.push({ fileData: { fileUri: item.url } });
@@ -76,6 +77,7 @@ export default async function handler(req, res) {
     } else if (item.kind === 'link') {
       const page = await fetchPage(item.url);
       pageText = page.text;
+      pageTitle = page.title;
       source = `קישור: ${item.url}\nכותרת הדף: ${page.title || 'לא ידועה'}`;
       parts.push({ text: pageText ? `תוכן הדף:\n${pageText}` : '(לא הצלחתי לקרוא את תוכן הדף)' });
     } else {
@@ -119,6 +121,14 @@ export default async function handler(req, res) {
     let parsed = null;
     try { parsed = validate(JSON.parse(raw)); } catch { parsed = null; }
     if (!parsed) throw new Error(`bad model output: ${raw.slice(0, 200)}`);
+
+    // כשאין גישה לתוכן, לא מנחשים כותרת ונושא
+    if (!parsed.content_read) {
+      let host = '';
+      try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch {}
+      parsed.title = pageTitle || item.title && item.title !== item.url && item.title || host || parsed.title;
+      parsed.topic = 'לא ממוין';
+    }
 
     // 4. טביעת משמעות
     const title = parsed.title || item.title || item.url || '';
