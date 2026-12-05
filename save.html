@@ -38,7 +38,7 @@
 
   <script type="module">
     import { supabase } from './js/supabase.js';
-    import { $, esc, requireAuth, renderNav, watchOnline, registerSW } from './js/common.js';
+    import { $, esc, requireAuth, renderNav, watchOnline, registerSW, startProcessing } from './js/common.js';
 
     registerSW();
     const user = await requireAuth();
@@ -116,6 +116,7 @@
     }
 
     function done(id) {
+      startProcessing(id);
       $('save-form').reset();
       $('file-name').textContent = '';
       msg(`✓ הפריט נשמר, התקציר נוצר ברקע. <a href="item.html?id=${id}">לפריט</a>`, 'ok');

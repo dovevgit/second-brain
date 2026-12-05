@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+import { supabase, callApi } from './supabase.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -53,6 +53,14 @@ export function renderNav(active) {
 export function formatDate(iso) {
   return new Date(iso).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
+
+// מפעיל את עיבוד ה-AI ולא מחכה לתשובה
+export function startProcessing(id) {
+  return callApi('/api/process', { id }, { keepalive: true }).catch(() => ({ ok: false }));
+}
+
+// פריט שתקוע במצב "מעבד" יותר מ-3 דקות כנראה לא עובד
+export const isStuck = (item) => item.ai_state === 'pending' && Date.now() - new Date(item.updated_at || item.created_at) > 3 * 60 * 1000;
 
 export function aiBadge(item) {
   if (item.ai_state === 'pending') return `<span class="badge">${ICONS.clock}<span>מעבד...</span></span>`;

@@ -1,0 +1,182 @@
+// כלים משותפים לפונקציות. קובץ שמתחיל בקו תחתון לא הופך לכתובת ב-Vercel.
+
+export const SUPABASE_URL = process.env.SUPABASE_URL;
+export const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const EMBED_MODEL = 'gemini-embedding-2';
+const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
+
+export function setCors(req, res) {
+  const origin = req.headers.origin || '';
+  if (ALLOWED_ORIGIN && origin === ALLOWED_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+}
+
+export function getToken(req) {
+  const auth = req.headers.authorization || '';
+  return auth.startsWith('Bearer ') ? auth.slice(7) : '';
+}
+
+export async function getUser(token) {
+  if (!token) return null;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+  });
+  return r.ok ? r.json() : null;
+}
+
+// קריאה ל-Supabase בשם המשתמש המחובר, כך שהרשאות הטבלה חלות
+export async function db(token, path, { method = 'GET', body, prefer } = {}) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(prefer ? { Prefer: prefer } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`db ${method} ${path.split('?')[0]} ${r.status}: ${await r.text()}`);
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
+}
+
+export async function downloadFile(token, path) {
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/library-files/${path.split('/').map(encodeURIComponent).join('/')}`, {
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}` },
+  });
+  if (!r.ok) throw new Error(`storage ${r.status}`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+export async function gemini(body) {
+  if (!GEMINI_KEY) throw new Error('missing GEMINI_API_KEY');
+  const r = await fetch(`${GEMINI_BASE}/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 500)}`);
+  const data = await r.json();
+  return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+}
+
+// טביעת משמעות של 768 ממדים, מנורמלת לאורך 1
+export async function embed(text) {
+  const r = await fetch(`${GEMINI_BASE}/v1beta/models/${EMBED_MODEL}:embedContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+    body: JSON.stringify({
+      model: `models/${EMBED_MODEL}`,
+      content: { parts: [{ text: text.slice(0, 20000) }] },
+      outputDimensionality: 768,
+    }),
+  });
+  if (!r.ok) throw new Error(`embed ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const values = (await r.json())?.embedding?.values;
+  if (!Array.isArray(values) || values.length !== 768) throw new Error('embed: bad vector');
+  const norm = Math.sqrt(values.reduce((s, v) => s + v * v, 0)) || 1;
+  return values.map((v) => v / norm);
+}
+
+export const toVector = (arr) => `[${arr.join(',')}]`;
+
+// העלאה לשירות הקבצים של Gemini, לקבצים גדולים ולסרטונים
+export async function uploadToGemini(buffer, mimeType, displayName) {
+  const start = await fetch(`${GEMINI_BASE}/upload/v1beta/files`, {
+    method: 'POST',
+    headers: {
+      'x-goog-api-key': GEMINI_KEY,
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(buffer.length),
+      'X-Goog-Upload-Header-Content-Type': mimeType,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ file: { display_name: displayName.slice(0, 100) } }),
+  });
+  const uploadUrl = start.headers.get('x-goog-upload-url');
+  if (!start.ok || !uploadUrl) throw new Error(`files start ${start.status}`);
+  const up = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize', 'Content-Length': String(buffer.length) },
+    body: buffer,
+  });
+  if (!up.ok) throw new Error(`files upload ${up.status}`);
+  let file = (await up.json()).file;
+  // סרטונים צריכים כמה שניות של עיבוד לפני שאפשר להשתמש בהם
+  for (let i = 0; i < 20 && file.state === 'PROCESSING'; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const s = await fetch(`${GEMINI_BASE}/v1beta/${file.name}`, { headers: { 'x-goog-api-key': GEMINI_KEY } });
+    file = await s.json();
+  }
+  if (file.state !== 'ACTIVE') throw new Error(`files state ${file.state}`);
+  return { fileData: { mimeType, fileUri: file.uri } };
+}
+
+// קריאת טקסט ממסמך Word (docx): קובץ zip שבתוכו word/document.xml
+import { inflateRawSync } from 'node:zlib';
+export function docxText(buf) {
+  const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) return '';
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < count; i++) {
+    const method = buf.readUInt16LE(p + 10);
+    const size = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const local = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
+    if (name === 'word/document.xml') {
+      const lName = buf.readUInt16LE(local + 26);
+      const lExtra = buf.readUInt16LE(local + 28);
+      const data = buf.subarray(local + 30 + lName + lExtra, local + 30 + lName + lExtra + size);
+      const xml = (method === 8 ? inflateRawSync(data) : data).toString('utf8');
+      return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return '';
+}
+
+// הורדת דף אינטרנט והפיכתו לטקסט
+export async function fetchPage(url) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const r = await fetch(url, {
+      signal: ctrl.signal,
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SecondBrainBot/1.0)', 'Accept-Language': 'he,en;q=0.8' },
+    });
+    if (!r.ok) return { title: '', text: '' };
+    const type = r.headers.get('content-type') || '';
+    if (!type.includes('html') && !type.includes('text')) return { title: '', text: '' };
+    const html = (await r.text()).slice(0, 2_000_000);
+    const pick = (re) => (html.match(re)?.[1] || '').trim();
+    const title = pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i) || pick(/<title[^>]*>([^<]+)<\/title>/i);
+    const desc = pick(/<meta[^>]+(?:name|property)=["'](?:og:)?description["'][^>]+content=["']([^"']+)/i);
+    const body = html
+      .replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { title: decode(title), text: [desc, body].filter(Boolean).join('\n\n').slice(0, 30000) };
+  } catch {
+    return { title: '', text: '' };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
