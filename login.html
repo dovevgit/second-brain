@@ -62,7 +62,10 @@
       });
       if (error) {
         msg.className = 'msg error';
-        msg.textContent = error.status === 429
+        const hourly = /rate limit exceeded/i.test(error.message || '');
+        msg.textContent = error.status === 429 && hourly
+          ? '⚠ הגעת למגבלת המיילים של השעה האחרונה. אפשר לבקש קישור חדש בעוד כשעה'
+          : error.status === 429
           ? '⚠ כבר שלחתי קישור לפני רגע. חכה דקה ונסה שוב, או השתמש במייל האחרון'
           : '⚠ לא הצלחתי לשלוח קישור. בדוק את כתובת המייל ונסה שוב בעוד דקה';
       } else {
