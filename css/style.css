@@ -127,3 +127,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   .page { max-width: 720px; }
 }
 .btn.google { background: var(--white); color: var(--text); border: 1px solid var(--sand); margin-top: 0; }
+.btn.danger { color: var(--error); border-color: var(--error); margin-top: 24px; }
+.btn.danger-solid { background: var(--error); }
+.confirm { margin-top: 24px; border: 1px solid var(--error); }
+.confirm .row { display: flex; gap: 12px; }
+.confirm .row .btn { margin-top: 8px; }

@@ -67,9 +67,36 @@
         ${summary}
         ${tags.length ? `<h2>תגיות</h2><p class="chips">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
         <button class="btn" id="open">${ICONS.open}<span>פתח מקור</span></button>
-        <p id="open-msg" class="msg" role="status"></p>`;
+        <p id="open-msg" class="msg" role="status"></p>
+
+        <button class="btn secondary danger" id="delete">${ICONS.trash}<span>מחק פריט</span></button>
+        <div id="confirm" class="card confirm" hidden>
+          <p><strong>למחוק את הפריט?</strong> אי אפשר לבטל את זה.</p>
+          <div class="row">
+            <button class="btn danger-solid" id="confirm-yes">כן, למחוק</button>
+            <button class="btn secondary" id="confirm-no">ביטול</button>
+          </div>
+          <p id="delete-msg" class="msg" role="status"></p>
+        </div>`;
 
       $('open').addEventListener('click', () => openSource(item));
+      $('delete').addEventListener('click', () => { $('confirm').hidden = false; $('delete').hidden = true; $('confirm-no').focus(); });
+      $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; $('delete').hidden = false; });
+      $('confirm-yes').addEventListener('click', () => deleteItem(item));
+    }
+
+    async function deleteItem(item) {
+      $('confirm-yes').disabled = true;
+      const { error } = await supabase.from('library_items').delete().eq('id', item.id);
+      if (error) {
+        $('confirm-yes').disabled = false;
+        $('delete-msg').className = 'msg error';
+        $('delete-msg').textContent = '⚠ לא הצלחתי למחוק. נסה שוב.';
+        return;
+      }
+      // אם זה קובץ, מוחקים גם את הקובץ עצמו מהאחסון
+      if (item.file_path) await supabase.storage.from('library-files').remove([item.file_path]);
+      location.replace('index.html');
     }
 
     async function openSource(item) {
