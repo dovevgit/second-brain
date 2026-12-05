@@ -25,9 +25,9 @@
       <label for="file">העלאת קובץ</label>
       <label class="btn secondary file-btn" for="file">בחר קובץ</label>
       <input id="file" type="file" class="sr-only"
-        accept=".pdf,.doc,.docx,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        accept=".pdf,.doc,.docx,.mp4,.mov,.webm,image/*,video/mp4,video/quicktime,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       <p id="file-name" class="meta"></p>
-      <p class="meta">אפשר להעלות PDF, מסמכי Word ותמונות, בגודל של עד 20MB לכל קובץ.</p>
+      <p class="meta">אפשר להעלות PDF, מסמכי Word, תמונות וסרטונים, בגודל של עד 20MB לכל קובץ.</p>
 
       <button class="btn" type="submit" id="save-btn">שמור</button>
       <div id="save-msg" class="msg" role="status"></div>
@@ -45,7 +45,8 @@
 
     const MAX_BYTES = 20 * 1024 * 1024;
     const DOC_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    const EXT_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: DOC_TYPES[2] };
+    const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
+    const EXT_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: DOC_TYPES[2], mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
 
     const msg = (html, cls = '') => { $('save-msg').className = `msg ${cls}`; $('save-msg').innerHTML = html; };
 
@@ -92,8 +93,8 @@
 
     async function saveFile(original) {
       const type = fileType(original);
-      if (!(type.startsWith('image/') || DOC_TYPES.includes(type))) {
-        return msg('⚠ סוג הקובץ לא נתמך. אפשר להעלות PDF, מסמכי Word ותמונות.', 'error');
+      if (!(type.startsWith('image/') || DOC_TYPES.includes(type) || VIDEO_TYPES.includes(type))) {
+        return msg('⚠ סוג הקובץ לא נתמך. אפשר להעלות PDF, מסמכי Word, תמונות וסרטונים (MP4, MOV או WebM).', 'error');
       }
       if (original.size > MAX_BYTES) return msg('⚠ הקובץ גדול מ-20MB, ולכן הוא לא נשמר.', 'error');
 
@@ -105,7 +106,7 @@
       if (up.error) return msg('⚠ ההעלאה נכשלה. נסה שוב.', 'error');
 
       const { data, error } = await supabase.from('library_items')
-        .insert({ kind: 'file', file_path: path, file_type: fileType(file), title: original.name, ai_state: 'pending' })
+        .insert({ kind: 'file', file_path: path, file_type: fileType(file), title: original.name.replace(/\.[^.]+$/, ''), ai_state: 'pending' })
         .select('id').single();
       if (error) {
         await supabase.storage.from('library-files').remove([path]);

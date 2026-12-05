@@ -20,6 +20,11 @@ export const ICONS = {
 
 export const KIND_ICON = { link: ICONS.link, youtube: ICONS.play, file: ICONS.doc };
 
+export function kindIcon(item) {
+  if (item.kind === 'file' && (item.file_type || '').startsWith('video/')) return ICONS.play;
+  return KIND_ICON[item.kind] || ICONS.doc;
+}
+
 // בדיקת כניסה בכל מסך. בלי כניסה עוברים למסך הכניסה
 export async function requireAuth() {
   const { data } = await supabase.auth.getSession();
@@ -58,7 +63,7 @@ export function itemCard(item) {
   const summary = item.summary ? `<p class="summary">${esc(item.summary)}</p>` : '';
   return `
     <a class="card item-card" href="item.html?id=${encodeURIComponent(item.id)}">
-      <span class="kind-icon">${KIND_ICON[item.kind] || ICONS.doc}</span>
+      <span class="kind-icon">${kindIcon(item)}</span>
       <span class="item-body">
         <span class="item-title">${esc(item.title || item.url || 'פריט בלי כותרת')}</span>
         <span class="meta">נושא: ${esc(item.topic || 'עוד לא נקבע')}</span>

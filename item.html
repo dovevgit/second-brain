@@ -23,7 +23,7 @@
 
   <script type="module">
     import { supabase } from './js/supabase.js';
-    import { $, esc, ICONS, KIND_ICON, aiBadge, formatDate, requireAuth, renderNav, registerSW } from './js/common.js';
+    import { $, esc, ICONS, kindIcon, aiBadge, formatDate, requireAuth, renderNav, registerSW } from './js/common.js';
 
     registerSW();
     const user = await requireAuth();
@@ -60,7 +60,7 @@
           : `<p class="meta">${ICONS.clock} מעבד... התקציר יופיע כאן אחרי שה-AI יסיים.</p>`;
 
       $('content').innerHTML = `
-        <p class="meta">${KIND_ICON[item.kind] || ''} תאריך שמירה: ${formatDate(item.created_at)}</p>
+        <p class="meta">${kindIcon(item)} תאריך שמירה: ${formatDate(item.created_at)}</p>
         ${item.topic ? `<p><span class="chip">נושא: ${esc(item.topic)}</span></p>` : ''}
         ${aiBadge(item)}
         <h2>תקציר</h2>

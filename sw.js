@@ -1,6 +1,6 @@
 // service worker פשוט: מאפשר התקנה, ושומר את קבצי המסכים לפתיחה מהירה.
 // הנתונים עצמם תמיד מגיעים מהרשת.
-const CACHE = 'second-brain-v6';
+const CACHE = 'second-brain-v7';
 const SHELL = ['./', 'index.html', 'login.html', 'save.html', 'item.html', 'css/style.css',
   'js/common.js', 'js/supabase.js', 'js/config.js', 'manifest.json', 'icons/hero.svg', 'icons/icon-192.png'];
 
