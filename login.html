@@ -20,8 +20,14 @@
       <form id="login-form">
         <label for="email">מייל</label>
         <input id="email" type="email" autocomplete="email" value="dvoice.info@gmail.com" required>
-        <button class="btn" type="submit">שלח לי קישור כניסה</button>
+        <button class="btn" type="submit">שלח לי קוד כניסה</button>
         <p id="login-msg" class="msg" role="status"></p>
+      </form>
+      <form id="code-form" hidden>
+        <label for="code">הקוד מהמייל</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" placeholder="123456" required>
+        <button class="btn" type="submit">כניסה</button>
+        <p id="code-msg" class="msg" role="status"></p>
       </form>
     </section>
     <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי להיכנס.</p>
@@ -35,6 +41,12 @@
     watchOnline($('offline'));
 
     const goHome = () => location.replace('index.html');
+
+    if (location.hash.includes('error=')) {
+      history.replaceState(null, '', location.pathname);
+      $('login-msg').className = 'msg error';
+      $('login-msg').textContent = '⚠ הקישור כבר שומש או שפג תוקפו. שלח מייל חדש והשתמש במייל האחרון בלבד.';
+    }
 
     supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_IN' && session) goHome();
@@ -57,11 +69,32 @@
       if (error) {
         msg.className = 'msg error';
         msg.textContent = error.status === 429
-          ? '⚠ כבר שלחתי קישור לפני רגע. חכה דקה ונסה שוב, או חפש את המייל הקודם'
-          : '⚠ לא הצלחתי לשלוח קישור. בדוק את המייל ונסה שוב בעוד דקה';
+          ? '⚠ כבר שלחתי מייל לפני רגע. חכה דקה ונסה שוב, או השתמש במייל האחרון'
+          : '⚠ לא הצלחתי לשלוח מייל. בדוק את כתובת המייל ונסה שוב בעוד דקה';
       } else {
         msg.className = 'msg ok';
-        msg.textContent = '✓ שלחתי קישור כניסה למייל. פתח אותו במכשיר הזה';
+        msg.textContent = '✓ שלחתי מייל. הקלד כאן את הקוד מהמייל, או לחץ על הקישור שבו';
+        $('code-form').hidden = false;
+        $('code').focus();
+      }
+    });
+
+    // כניסה עם הקוד מהמייל: עובד גם באפליקציה המותקנת, בלי לעבור לדפדפן
+    $('code-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('code-msg');
+      msg.className = 'msg';
+      msg.textContent = 'בודק...';
+      const { error } = await supabase.auth.verifyOtp({
+        email: $('email').value.trim(),
+        token: $('code').value.trim(),
+        type: 'email',
+      });
+      if (error) {
+        msg.className = 'msg error';
+        msg.textContent = '⚠ הקוד לא נכון או שפג תוקפו. בדוק שהוא מהמייל האחרון.';
+      } else {
+        goHome();
       }
     });
   </script>
