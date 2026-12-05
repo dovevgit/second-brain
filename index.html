@@ -13,15 +13,13 @@
   <main class="page">
     <h1>ספריית הידע שלי</h1>
 
-    <!-- כניסה זמנית לבדיקת השלד. מסך הכניסה המלא ייבנה באבן דרך 2 -->
+    <!-- כניסה עם קישור למייל (magic link), בלי סיסמה -->
     <section id="login" class="card hidden">
       <form id="login-form">
         <label for="email">מייל</label>
-        <input id="email" type="email" autocomplete="username" required>
-        <label for="password">סיסמה</label>
-        <input id="password" type="password" autocomplete="current-password" required>
-        <button class="btn" type="submit">כניסה</button>
-        <p id="login-msg" class="msg error" role="alert"></p>
+        <input id="email" type="email" autocomplete="email" value="dvoice.info@gmail.com" required>
+        <button class="btn" type="submit">שלח לי קישור כניסה</button>
+        <p id="login-msg" class="msg" role="status"></p>
       </form>
     </section>
 
@@ -72,13 +70,23 @@
 
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      $('login-msg').textContent = '';
-      const { error } = await supabase.auth.signInWithPassword({
+      const msg = $('login-msg');
+      msg.className = 'msg';
+      msg.textContent = 'שולח...';
+      const { error } = await supabase.auth.signInWithOtp({
         email: $('email').value.trim(),
-        password: $('password').value,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: location.origin + location.pathname,
+        },
       });
-      if (error) $('login-msg').textContent = 'המייל או הסיסמה לא נכונים';
-      else showApp();
+      if (error) {
+        msg.className = 'msg error';
+        msg.textContent = 'לא הצלחתי לשלוח קישור. בדוק את המייל ונסה שוב בעוד דקה';
+      } else {
+        msg.className = 'msg ok';
+        msg.textContent = '✓ שלחתי קישור כניסה למייל. פתח אותו במכשיר הזה';
+      }
     });
 
     $('ping').addEventListener('click', async () => {
@@ -97,6 +105,13 @@
     $('logout').addEventListener('click', async () => {
       await supabase.auth.signOut();
       showLogin();
+    });
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        history.replaceState(null, '', location.pathname);
+        showApp();
+      }
     });
 
     const { data } = await supabase.auth.getSession();
