@@ -1,0 +1,5 @@
+[
+  { "id": "to_read", "label": "לקרוא" },
+  { "id": "read", "label": "קראתי" },
+  { "id": "important", "label": "חשוב" }
+]

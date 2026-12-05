@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ספריית הידע שלי</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <h1>ספריית הידע שלי</h1>
+
+    <!-- כניסה זמנית לבדיקת השלד. מסך הכניסה המלא ייבנה באבן דרך 2 -->
+    <section id="login" class="card hidden">
+      <form id="login-form">
+        <label for="email">מייל</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">סיסמה</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button class="btn" type="submit">כניסה</button>
+        <p id="login-msg" class="msg error" role="alert"></p>
+      </form>
+    </section>
+
+    <section id="app" class="hidden">
+      <h2>פריטים אחרונים</h2>
+      <div id="items"><p class="meta">טוען...</p></div>
+
+      <h2>בדיקת חיבור ל-AI</h2>
+      <button id="ping" class="btn">שלח "שלום" ל-AI</button>
+      <p id="ping-msg" class="msg" role="status"></p>
+
+      <button id="logout" class="btn secondary">יציאה</button>
+    </section>
+  </main>
+
+  <script type="module">
+    import { supabase, callApi } from './js/supabase.js';
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    async function showApp() {
+      $('login').classList.add('hidden');
+      $('app').classList.remove('hidden');
+      const { data, error } = await supabase
+        .from('library_items')
+        .select('id, title, topic, summary, created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) {
+        $('items').innerHTML = '<p class="msg error">לא הצלחתי לטעון את הפריטים</p>';
+        return;
+      }
+      $('items').innerHTML = data.length
+        ? data.map((it) => `
+            <article class="card">
+              <h3>${esc(it.title)}</h3>
+              <p class="meta">נושא: ${esc(it.topic || 'בלי נושא')}</p>
+              <p>${esc(it.summary || '')}</p>
+            </article>`).join('')
+        : '<p class="meta">אין עדיין פריטים</p>';
+    }
+
+    function showLogin() {
+      $('app').classList.add('hidden');
+      $('login').classList.remove('hidden');
+    }
+
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('login-msg').textContent = '';
+      const { error } = await supabase.auth.signInWithPassword({
+        email: $('email').value.trim(),
+        password: $('password').value,
+      });
+      if (error) $('login-msg').textContent = 'המייל או הסיסמה לא נכונים';
+      else showApp();
+    });
+
+    $('ping').addEventListener('click', async () => {
+      $('ping-msg').className = 'msg';
+      $('ping-msg').textContent = 'שולח...';
+      try {
+        const r = await callApi('/api/ping');
+        $('ping-msg').className = r.ok ? 'msg ok' : 'msg error';
+        $('ping-msg').textContent = r.ok ? `✓ ה-AI ענה: ${r.reply}` : `✗ ${r.error}`;
+      } catch {
+        $('ping-msg').className = 'msg error';
+        $('ping-msg').textContent = '✗ אין חיבור לשרת';
+      }
+    });
+
+    $('logout').addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      showLogin();
+    });
+
+    const { data } = await supabase.auth.getSession();
+    data.session ? showApp() : showLogin();
+  </script>
+</body>
+</html>
