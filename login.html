@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>כניסה | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="login-page">
+  <main class="page">
+    <div class="hero" aria-hidden="true"><img src="icons/hero.svg" alt=""></div>
+    <h1 class="center">ספריית הידע שלי</h1>
+    <section class="card">
+      <form id="login-form">
+        <label for="email">מייל</label>
+        <input id="email" type="email" autocomplete="email" value="dvoice.info@gmail.com" required>
+        <button class="btn" type="submit">שלח לי קישור כניסה</button>
+        <p id="login-msg" class="msg" role="status"></p>
+      </form>
+    </section>
+    <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי להיכנס.</p>
+  </main>
+
+  <script type="module">
+    import { supabase } from './js/supabase.js';
+    import { $, watchOnline, registerSW } from './js/common.js';
+
+    registerSW();
+    watchOnline($('offline'));
+
+    const goHome = () => location.replace('index.html');
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) goHome();
+    });
+    const { data } = await supabase.auth.getSession();
+    if (data.session) goHome();
+
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = $('login-msg');
+      msg.className = 'msg';
+      msg.textContent = 'שולח...';
+      const { error } = await supabase.auth.signInWithOtp({
+        email: $('email').value.trim(),
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: new URL('login.html', location.href).href,
+        },
+      });
+      if (error) {
+        msg.className = 'msg error';
+        msg.textContent = error.status === 429
+          ? '⚠ כבר שלחתי קישור לפני רגע. חכה דקה ונסה שוב, או חפש את המייל הקודם'
+          : '⚠ לא הצלחתי לשלוח קישור. בדוק את המייל ונסה שוב בעוד דקה';
+      } else {
+        msg.className = 'msg ok';
+        msg.textContent = '✓ שלחתי קישור כניסה למייל. פתח אותו במכשיר הזה';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>דף פריט | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page with-nav">
+    <header class="top-bar">
+      <a href="index.html" class="icon-btn" id="back" aria-label="חזרה"></a>
+      <h1 id="title">טוען...</h1>
+    </header>
+    <div id="content"></div>
+  </main>
+
+  <script type="module">
+    import { supabase } from './js/supabase.js';
+    import { $, esc, ICONS, KIND_ICON, aiBadge, formatDate, requireAuth, renderNav, registerSW } from './js/common.js';
+
+    registerSW();
+    const user = await requireAuth();
+
+    if (user) {
+      renderNav('');
+      $('back').innerHTML = ICONS.back;
+      $('back').addEventListener('click', (e) => {
+        if (history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); history.back(); }
+      });
+
+      const id = new URLSearchParams(location.search).get('id');
+      const { data: item, error } = id
+        ? await supabase.from('library_items').select('*').eq('id', id).maybeSingle()
+        : { data: null, error: null };
+
+      if (error || !item) {
+        $('title').textContent = 'הפריט לא נמצא';
+        $('content').innerHTML = '<p class="msg error">⚠ לא מצאתי את הפריט. אולי הוא נמחק.</p>';
+      } else {
+        render(item);
+      }
+    }
+
+    function render(item) {
+      document.title = `${item.title || 'פריט'} | ספריית הידע שלי`;
+      $('title').textContent = item.title || item.url || 'פריט בלי כותרת';
+
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      const summary = item.summary
+        ? `<div class="card soft"><p>${esc(item.summary)}</p></div>`
+        : item.ai_state === 'failed'
+          ? '<p class="msg error">⚠ לא הצלחתי לסכם את הפריט.</p>'
+          : `<p class="meta">${ICONS.clock} מעבד... התקציר יופיע כאן אחרי שה-AI יסיים.</p>`;
+
+      $('content').innerHTML = `
+        <p class="meta">${KIND_ICON[item.kind] || ''} תאריך שמירה: ${formatDate(item.created_at)}</p>
+        ${item.topic ? `<p><span class="chip">נושא: ${esc(item.topic)}</span></p>` : ''}
+        ${aiBadge(item)}
+        <h2>תקציר</h2>
+        ${summary}
+        ${tags.length ? `<h2>תגיות</h2><p class="chips">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        <button class="btn" id="open">${ICONS.open}<span>פתח מקור</span></button>
+        <p id="open-msg" class="msg" role="status"></p>`;
+
+      $('open').addEventListener('click', () => openSource(item));
+    }
+
+    async function openSource(item) {
+      if (item.url) return window.open(item.url, '_blank', 'noopener');
+      // קישור זמני וחתום לקובץ, ל-10 דקות
+      const win = window.open('', '_blank');
+      const { data, error } = await supabase.storage.from('library-files').createSignedUrl(item.file_path, 600);
+      if (error) {
+        win?.close();
+        $('open-msg').className = 'msg error';
+        $('open-msg').textContent = '⚠ לא הצלחתי לפתוח את הקובץ. נסה שוב.';
+        return;
+      }
+      if (win) win.location = data.signedUrl; else location.href = data.signedUrl;
+    }
+  </script>
+</body>
+</html>

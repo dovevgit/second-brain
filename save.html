@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>שמירת פריט חדש | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page with-nav">
+    <h1>שמירת פריט חדש</h1>
+
+    <form id="save-form" class="card" novalidate>
+      <label for="url">קישור</label>
+      <input id="url" type="url" inputmode="url" placeholder="הדבקת קישור" autocomplete="off">
+
+      <div class="divider"><span>או</span></div>
+
+      <label for="file">העלאת קובץ</label>
+      <label class="btn secondary file-btn" for="file">בחר קובץ</label>
+      <input id="file" type="file" class="sr-only"
+        accept=".pdf,.doc,.docx,image/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <p id="file-name" class="meta"></p>
+      <p class="meta">אפשר להעלות PDF, מסמכי Word ותמונות, בגודל של עד 20MB לכל קובץ.</p>
+
+      <button class="btn" type="submit" id="save-btn">שמור</button>
+      <div id="save-msg" class="msg" role="status"></div>
+    </form>
+
+    <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי לשמור.</p>
+  </main>
+
+  <script type="module">
+    import { supabase } from './js/supabase.js';
+    import { $, esc, requireAuth, renderNav, watchOnline, registerSW } from './js/common.js';
+
+    registerSW();
+    const user = await requireAuth();
+
+    const MAX_BYTES = 20 * 1024 * 1024;
+    const DOC_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const EXT_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: DOC_TYPES[2] };
+
+    const msg = (html, cls = '') => { $('save-msg').className = `msg ${cls}`; $('save-msg').innerHTML = html; };
+
+    function kindOf(url) {
+      try {
+        const h = new URL(url).hostname.replace(/^www\.|^m\./, '');
+        return ['youtube.com', 'youtu.be', 'music.youtube.com'].includes(h) ? 'youtube' : 'link';
+      } catch { return null; }
+    }
+
+    function fileType(file) {
+      if (file.type) return file.type;
+      const ext = file.name.split('.').pop().toLowerCase();
+      return EXT_TYPES[ext] || '';
+    }
+
+    // הקטנת תמונה לרוחב של כ-1,600 פיקסל לפני ההעלאה
+    async function shrinkImage(file) {
+      if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / bmp.width);
+      if (scale === 1) return file;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+      return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
+    }
+
+    async function saveLink(url) {
+      const kind = kindOf(url);
+      if (!kind) return msg('⚠ הקישור לא תקין. צריך להתחיל ב-https://', 'error');
+      const { data, error } = await supabase.from('library_items')
+        .insert({ kind, url, title: url, ai_state: 'pending' }).select('id').single();
+      if (error?.code === '23505') {
+        const { data: existing } = await supabase.from('library_items').select('id').eq('url', url).maybeSingle();
+        return msg(`⚠ הקישור הזה כבר שמור בספרייה.
+          ${existing ? `<a class="btn secondary" href="item.html?id=${existing.id}">פתח את הפריט</a>` : ''}`, 'error');
+      }
+      if (error) return msg('⚠ לא הצלחתי לשמור. נסה שוב בעוד רגע.', 'error');
+      done(data.id);
+    }
+
+    async function saveFile(original) {
+      const type = fileType(original);
+      if (!(type.startsWith('image/') || DOC_TYPES.includes(type))) {
+        return msg('⚠ סוג הקובץ לא נתמך. אפשר להעלות PDF, מסמכי Word ותמונות.', 'error');
+      }
+      if (original.size > MAX_BYTES) return msg('⚠ הקובץ גדול מ-20MB, ולכן הוא לא נשמר.', 'error');
+
+      msg('מעלה את הקובץ...');
+      const file = await shrinkImage(original);
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage.from('library-files').upload(path, file, { contentType: fileType(file) });
+      if (up.error) return msg('⚠ ההעלאה נכשלה. נסה שוב.', 'error');
+
+      const { data, error } = await supabase.from('library_items')
+        .insert({ kind: 'file', file_path: path, file_type: fileType(file), title: original.name, ai_state: 'pending' })
+        .select('id').single();
+      if (error) {
+        await supabase.storage.from('library-files').remove([path]);
+        return msg('⚠ לא הצלחתי לשמור את הקובץ. נסה שוב.', 'error');
+      }
+      done(data.id);
+    }
+
+    function done(id) {
+      $('save-form').reset();
+      $('file-name').textContent = '';
+      msg(`✓ הפריט נשמר, התקציר נוצר ברקע. <a href="item.html?id=${id}">לפריט</a>`, 'ok');
+    }
+
+    if (user) {
+      renderNav('save');
+      watchOnline($('offline'));
+
+      $('file').addEventListener('change', () => {
+        const f = $('file').files[0];
+        $('file-name').textContent = f ? `נבחר: ${f.name}` : '';
+        if (f) $('url').value = '';
+      });
+
+      $('save-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!navigator.onLine) return msg('⚠ אין חיבור לאינטרנט.', 'error');
+        const url = $('url').value.trim();
+        const file = $('file').files[0];
+        if (!url && !file) return msg('⚠ צריך להדביק קישור או לבחור קובץ.', 'error');
+        $('save-btn').disabled = true;
+        try {
+          url ? await saveLink(url) : await saveFile(file);
+        } finally {
+          $('save-btn').disabled = false;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

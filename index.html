@@ -3,121 +3,92 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
   <title>ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <main class="page">
+  <main class="page with-nav">
+    <div class="hero" aria-hidden="true"><img src="icons/hero.svg" alt=""></div>
     <h1>ספריית הידע שלי</h1>
 
-    <!-- כניסה עם קישור למייל (magic link), בלי סיסמה -->
-    <section id="login" class="card hidden">
-      <form id="login-form">
-        <label for="email">מייל</label>
-        <input id="email" type="email" autocomplete="email" value="dvoice.info@gmail.com" required>
-        <button class="btn" type="submit">שלח לי קישור כניסה</button>
-        <p id="login-msg" class="msg" role="status"></p>
-      </form>
-    </section>
+    <form id="search-form" class="search" role="search">
+      <label for="q" class="sr-only">חיפוש בספרייה</label>
+      <span class="search-icon" id="search-icon"></span>
+      <input id="q" type="search" placeholder="חיפוש בספרייה..." autocomplete="off">
+    </form>
 
-    <section id="app" class="hidden">
-      <h2>פריטים אחרונים</h2>
-      <div id="items"><p class="meta">טוען...</p></div>
+    <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי לשמור ולחפש.</p>
 
-      <h2>בדיקת חיבור ל-AI</h2>
-      <button id="ping" class="btn">שלח "שלום" ל-AI</button>
-      <p id="ping-msg" class="msg" role="status"></p>
-
-      <button id="logout" class="btn secondary">יציאה</button>
-    </section>
+    <h2 id="list-title">פריטים אחרונים</h2>
+    <div id="items" aria-live="polite"><p class="meta">טוען...</p></div>
   </main>
 
   <script type="module">
-    import { supabase, callApi } from './js/supabase.js';
+    import { supabase } from './js/supabase.js';
+    import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW } from './js/common.js';
 
-    const $ = (id) => document.getElementById(id);
-    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    registerSW();
+    const COLS = 'id, kind, url, title, summary, topic, ai_state, created_at';
 
-    async function showApp() {
-      $('login').classList.add('hidden');
-      $('app').classList.remove('hidden');
+    async function loadRecent() {
+      $('list-title').textContent = 'פריטים אחרונים';
       const { data, error } = await supabase
-        .from('library_items')
-        .select('id, title, topic, summary, created_at')
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .from('library_items').select(COLS)
+        .order('created_at', { ascending: false }).limit(30);
+      render(data, error, 'אין עדיין פריטים. אפשר להתחיל בכפתור "שמירה" למטה.');
+    }
+
+    async function search(q) {
+      $('list-title').textContent = `תוצאות עבור "${q}"`;
+      const safe = q.replace(/[,()%*\\.:"']/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!safe) return loadRecent();
+      const [words, partial] = await Promise.all([
+        supabase.from('library_items').select(COLS)
+          .textSearch('search_text', safe, { type: 'websearch', config: 'simple' }).limit(30),
+        supabase.from('library_items').select(COLS)
+          .or(`title.ilike.*${safe}*,summary.ilike.*${safe}*,note.ilike.*${safe}*,url.ilike.*${safe}*`).limit(30),
+      ]);
+      const error = words.error && partial.error ? words.error : null;
+      const seen = new Set();
+      const merged = [...(words.data || []), ...(partial.data || [])]
+        .filter((it) => !seen.has(it.id) && seen.add(it.id));
+      render(merged, error, 'לא נמצאו פריטים. נסה מילה אחרת.');
+    }
+
+    function render(data, error, emptyText) {
       if (error) {
-        $('items').innerHTML = '<p class="msg error">לא הצלחתי לטעון את הפריטים</p>';
+        $('items').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הפריטים. נסה לרענן את הדף.</p>';
         return;
       }
-      $('items').innerHTML = data.length
-        ? data.map((it) => `
-            <article class="card">
-              <h3>${esc(it.title)}</h3>
-              <p class="meta">נושא: ${esc(it.topic || 'בלי נושא')}</p>
-              <p>${esc(it.summary || '')}</p>
-            </article>`).join('')
-        : '<p class="meta">אין עדיין פריטים</p>';
+      $('items').innerHTML = data.length ? data.map(itemCard).join('') : `<p class="meta">${esc(emptyText)}</p>`;
     }
 
-    function showLogin() {
-      $('app').classList.add('hidden');
-      $('login').classList.remove('hidden');
-    }
+    const user = await requireAuth();
+    if (user) {
+      renderNav('home');
+      watchOnline($('offline'));
+      $('search-icon').innerHTML = ICONS.search;
 
-    $('login-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msg = $('login-msg');
-      msg.className = 'msg';
-      msg.textContent = 'שולח...';
-      const { error } = await supabase.auth.signInWithOtp({
-        email: $('email').value.trim(),
-        options: {
-          shouldCreateUser: false,
-          emailRedirectTo: location.origin + location.pathname,
-        },
+      let timer;
+      $('q').addEventListener('input', () => {
+        clearTimeout(timer);
+        const q = $('q').value.trim();
+        timer = setTimeout(() => (q.length >= 2 ? search(q) : loadRecent()), 300);
       });
-      if (error) {
-        msg.className = 'msg error';
-        msg.textContent = error.status === 429
-          ? 'כבר שלחתי קישור לפני רגע. חכה דקה ונסה שוב, או חפש את המייל הקודם'
-          : 'לא הצלחתי לשלוח קישור. בדוק את המייל ונסה שוב בעוד דקה';
-      } else {
-        msg.className = 'msg ok';
-        msg.textContent = '✓ שלחתי קישור כניסה למייל. פתח אותו במכשיר הזה';
-      }
-    });
+      $('search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = $('q').value.trim();
+        q ? search(q) : loadRecent();
+      });
 
-    $('ping').addEventListener('click', async () => {
-      $('ping-msg').className = 'msg';
-      $('ping-msg').textContent = 'שולח...';
-      try {
-        const r = await callApi('/api/ping');
-        $('ping-msg').className = r.ok ? 'msg ok' : 'msg error';
-        $('ping-msg').textContent = r.ok ? `✓ ה-AI ענה: ${r.reply}` : `✗ ${r.error}`;
-      } catch {
-        $('ping-msg').className = 'msg error';
-        $('ping-msg').textContent = '✗ אין חיבור לשרת';
-      }
-    });
-
-    $('logout').addEventListener('click', async () => {
-      await supabase.auth.signOut();
-      showLogin();
-    });
-
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) {
-        history.replaceState(null, '', location.pathname);
-        showApp();
-      }
-    });
-
-    const { data } = await supabase.auth.getSession();
-    data.session ? showApp() : showLogin();
+      loadRecent();
+    }
   </script>
 </body>
 </html>
