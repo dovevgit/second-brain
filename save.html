@@ -77,7 +77,19 @@
       return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
     }
 
-    async function saveLink(url) {
+    // מנקה פרמטרים של פרסום ומעקב (utm, gclid ועוד), כדי שאותו דף לא יישמר פעמיים
+    function cleanUrl(raw) {
+      try {
+        const u = new URL(raw);
+        [...u.searchParams.keys()].forEach((k) => {
+          if (/^(utm_|hsa_|gad_|gclid|gbraid|wbraid|fbclid|igsh|mc_|si$|ref_src)/i.test(k)) u.searchParams.delete(k);
+        });
+        return u.toString();
+      } catch { return raw; }
+    }
+
+    async function saveLink(rawUrl) {
+      const url = cleanUrl(rawUrl);
       const kind = kindOf(url);
       if (!kind) return msg('⚠ הקישור לא תקין. צריך להתחיל ב-https://', 'error');
       const { data, error } = await supabase.from('library_items')
