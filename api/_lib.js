@@ -168,10 +168,9 @@ export async function fetchPage(url) {
     const body = html
       .replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
       .replace(/\s+/g, ' ')
       .trim();
-    return { title: decode(title), text: [desc, body].filter(Boolean).join('\n\n').slice(0, 30000) };
+    return { title: decode(title), text: decode([desc, body].filter(Boolean).join('\n\n')).slice(0, 30000) };
   } catch {
     return { title: '', text: '' };
   } finally {
@@ -179,4 +178,9 @@ export async function fetchPage(url) {
   }
 }
 
-const decode = (s) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+// מפענח קודים של HTML, כולל קודים מספריים כמו &#x5d4; (אותיות בעברית)
+const decode = (s) => s
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  .replace(/&amp;/g, '&');
