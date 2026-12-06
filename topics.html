@@ -22,7 +22,14 @@
     <div id="tools">
       <button class="btn secondary" id="backup"><span id="backup-icon"></span><span>הורדת גיבוי</span></button>
       <p id="backup-msg" class="msg" role="status"></p>
-      <div class="filter-row" role="group" aria-label="סינון לפי סטטוס">
+      <div class="filter-row" role="group" aria-label="סינון לפי סוג" id="type-filter">
+        <button class="chip-btn active" data-type="">כל הסוגים</button>
+        <button class="chip-btn" data-type="video">▶ סרטונים</button>
+        <button class="chip-btn" data-type="doc">מסמכים ומצגות</button>
+        <button class="chip-btn" data-type="image">תמונות</button>
+        <button class="chip-btn" data-type="link">קישורים</button>
+      </div>
+      <div class="filter-row" role="group" aria-label="סינון לפי סטטוס" id="status-filter">
         <button class="chip-btn active" data-status="">הכול</button>
         <button class="chip-btn" data-status="to_read">לקרוא</button>
         <button class="chip-btn" data-status="important">חשוב</button>
@@ -35,7 +42,7 @@
 
   <script type="module">
     import { supabase } from './js/supabase.js';
-    import { $, esc, ICONS, itemCard, requireAuth, renderNav, registerSW } from './js/common.js';
+    import { $, esc, ICONS, itemCard, itemType, TYPE_LABELS, requireAuth, renderNav, registerSW } from './js/common.js';
 
     registerSW();
     const user = await requireAuth();
@@ -43,8 +50,13 @@
     const NO_TOPIC = 'בלי נושא';
     const topic = new URLSearchParams(location.search).get('t');
     let status = '';
+    let type = '';
+    const byType = (rows) => (type ? rows.filter((r) => itemType(r) === type) : rows);
 
     async function showTopics() {
+      // כשבוחרים סוג, מציגים ישר את כל הפריטים מהסוג הזה
+      if (type) return showFlat();
+      $('title').textContent = 'נושאים';
       let q = supabase.from('library_items').select('topic, status');
       if (status) q = q.eq('status', status);
       const { data, error } = await q;
@@ -62,6 +74,18 @@
         : '<p class="meta">אין פריטים עם הסטטוס הזה.</p>';
     }
 
+    async function showFlat() {
+      $('title').textContent = TYPE_LABELS[type];
+      let q = supabase.from('library_items').select(COLS).order('created_at', { ascending: false });
+      if (status) q = q.eq('status', status);
+      const { data, error } = await q;
+      if (error) return ($('list').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הפריטים.</p>');
+      const rows = byType(data);
+      $('list').innerHTML = rows.length
+        ? `<p class="meta">${rows.length === 1 ? 'פריט אחד' : `${rows.length} פריטים`}</p>${rows.map(itemCard).join('')}`
+        : '<p class="meta">אין פריטים מהסוג הזה.</p>';
+    }
+
     async function showTopic(name) {
       $('title').textContent = name;
       $('back').hidden = false;
@@ -70,7 +94,8 @@
       if (status) q = q.eq('status', status);
       const { data, error } = await q;
       if (error) return ($('list').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הפריטים.</p>');
-      $('list').innerHTML = data.length ? data.map(itemCard).join('') : '<p class="meta">אין פריטים עם הסטטוס הזה בנושא.</p>';
+      const rows = byType(data);
+      $('list').innerHTML = rows.length ? rows.map(itemCard).join('') : '<p class="meta">אין פריטים כאלה בנושא.</p>';
     }
 
     const refresh = () => (topic ? showTopic(topic) : showTopics());
@@ -102,9 +127,14 @@
       $('back').innerHTML = ICONS.back;
       $('backup-icon').innerHTML = ICONS.download;
       $('backup').addEventListener('click', backup);
-      document.querySelectorAll('.chip-btn').forEach((b) => b.addEventListener('click', () => {
-        document.querySelectorAll('.chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+      document.querySelectorAll('#status-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('#status-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
         status = b.dataset.status;
+        refresh();
+      }));
+      document.querySelectorAll('#type-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('#type-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        type = b.dataset.type;
         refresh();
       }));
       refresh();

@@ -19,14 +19,26 @@ export const ICONS = {
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
   folder: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
   download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
 };
 
 export const KIND_ICON = { link: ICONS.link, youtube: ICONS.play, file: ICONS.doc };
 
+// סוג הפריט לתצוגה ולסינון: סרטון, מסמך, תמונה או קישור
+const VIDEO_LINK = /(instagram\.com\/(reel|reels|tv|p)\/|tiktok\.com\/|vimeo\.com\/\d|facebook\.com\/(watch|reel|.+\/videos\/)|fb\.watch\/)/i;
+export function itemType(item) {
+  const ft = item.file_type || '';
+  if (item.kind === 'youtube' || ft.startsWith('video/') || (item.kind === 'link' && VIDEO_LINK.test(item.url || ''))) return 'video';
+  if (item.kind === 'file' && ft.startsWith('image/')) return 'image';
+  if (item.kind === 'file') return 'doc';
+  return 'link';
+}
+
+export const TYPE_LABELS = { video: 'סרטונים', doc: 'מסמכים ומצגות', image: 'תמונות', link: 'קישורים' };
+
 export function kindIcon(item) {
-  if (item.kind === 'file' && (item.file_type || '').startsWith('video/')) return ICONS.play;
-  return KIND_ICON[item.kind] || ICONS.doc;
+  return { video: ICONS.play, doc: ICONS.doc, image: ICONS.image, link: ICONS.link }[itemType(item)];
 }
 
 // בדיקת כניסה בכל מסך. בלי כניסה עוברים למסך הכניסה
@@ -82,7 +94,7 @@ export function itemCard(item) {
   const summary = item.summary ? `<p class="summary">${esc(item.summary)}</p>` : '';
   return `
     <a class="card item-card" href="item.html?id=${encodeURIComponent(item.id)}">
-      <span class="kind-icon">${kindIcon(item)}</span>
+      <span class="kind-icon" title="${TYPE_LABELS[itemType(item)]}">${kindIcon(item)}</span>
       <span class="item-body">
         <span class="item-title">${esc(item.title || item.url || 'פריט בלי כותרת')}</span>
         <span class="meta">נושא: ${esc(item.topic || 'עוד לא נקבע')}</span>
