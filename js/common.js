@@ -16,6 +16,7 @@ export const ICONS = {
   open: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
 };
 
@@ -40,6 +41,7 @@ export function renderNav(active) {
   const items = [
     { id: 'home', href: 'index.html', label: 'בית', icon: ICONS.home },
     { id: 'save', href: 'save.html', label: 'שמירה', icon: ICONS.save },
+    { id: 'chat', href: 'chat.html', label: "צ'אט", icon: ICONS.chat },
   ];
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';

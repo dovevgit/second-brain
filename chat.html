@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>צ'אט עם הספרייה | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page with-nav chat-page">
+    <h1>צ'אט עם הספרייה</h1>
+    <p class="meta">שואלים שאלה, ומקבלים תשובה רק מתוך החומרים ששמרת.</p>
+
+    <div id="thread" class="thread" aria-live="polite">
+      <div class="bubble answer intro">אפשר לשאול למשל: "מה ההבדל בין סוכן AI לתהליך עבודה?" או "מה הם השלבים באפיון מוצר?"</div>
+    </div>
+
+    <form id="ask-form" class="ask-bar">
+      <label for="q" class="sr-only">השאלה שלך</label>
+      <textarea id="q" rows="1" maxlength="500" placeholder="כתוב שאלה..." required></textarea>
+      <button class="send" id="send" type="submit" aria-label="שליחה"></button>
+    </form>
+    <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי לשאול.</p>
+  </main>
+
+  <script type="module">
+    import { callApi } from './js/supabase.js';
+    import { $, esc, ICONS, requireAuth, renderNav, watchOnline, registerSW } from './js/common.js';
+
+    registerSW();
+    const user = await requireAuth();
+
+    const SEND_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L3 11l7 3 3 7z"/><path d="M20 4L10 14"/></svg>';
+
+    function addBubble(html, cls) {
+      const div = document.createElement('div');
+      div.className = `bubble ${cls}`;
+      div.innerHTML = html;
+      $('thread').appendChild(div);
+      div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      return div;
+    }
+
+    // הופך שורות שמתחילות ב- או * לרשימה, ושומר על ירידות שורה
+    function formatAnswer(text) {
+      return esc(text)
+        .split(/\n{2,}/)
+        .map((p) => {
+          const lines = p.split('\n');
+          if (lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l))) {
+            return `<ul>${lines.map((l) => `<li>${l.replace(/^\s*([-*•]|\d+\.)\s+/, '')}</li>`).join('')}</ul>`;
+          }
+          return `<p>${lines.join('<br>')}</p>`;
+        })
+        .join('');
+    }
+
+    async function ask(q) {
+      addBubble(esc(q), 'question');
+      const typing = addBubble('<span class="dots"><span></span><span></span><span></span></span>', 'answer typing');
+      $('send').disabled = true;
+      try {
+        const r = await callApi('/api/ask', { mode: 'chat', q });
+        typing.remove();
+        if (!r.ok) return addBubble(`⚠ ${esc(r.error || 'משהו השתבש. נסה שוב.')}`, 'answer error');
+        const sources = (r.sources || [])
+          .map((s) => `<a class="source" href="item.html?id=${encodeURIComponent(s.id)}">${ICONS.doc}<span>מקור: ${esc(s.title)}</span>${ICONS.back}</a>`)
+          .join('');
+        addBubble(formatAnswer(r.answer) + (sources ? `<div class="sources">${sources}</div>` : ''), 'answer');
+      } catch {
+        typing.remove();
+        addBubble('⚠ אין חיבור לשרת. נסה שוב.', 'answer error');
+      } finally {
+        $('send').disabled = false;
+        $('q').focus();
+      }
+    }
+
+    if (user) {
+      renderNav('chat');
+      watchOnline($('offline'));
+      $('send').innerHTML = SEND_ICON;
+
+      const q = $('q');
+      q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = `${Math.min(q.scrollHeight, 140)}px`; });
+      q.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('ask-form').requestSubmit(); }
+      });
+      $('ask-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = q.value.trim();
+        if (!text || $('send').disabled) return;
+        if (!navigator.onLine) return addBubble('⚠ אין חיבור לאינטרנט.', 'answer error');
+        q.value = '';
+        q.style.height = 'auto';
+        ask(text);
+      });
+    }
+  </script>
+</body>
+</html>
