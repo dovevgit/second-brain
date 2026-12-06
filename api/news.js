@@ -113,12 +113,27 @@ function metaMap(html) {
   return map;
 }
 
+// כשאין תמונת שיתוף: התמונה הראשונה בגוף הכתבה שנראית כמו צילום (לא סמל ולא לוגו)
+function bodyImage(html, base) {
+  const ld = html.match(/"image"\s*:\s*(?:\[\s*)?(?:\{[^}]*?"url"\s*:\s*)?"(https?:[^"]+\.(?:jpe?g|png|webp)[^"]*)"/i)?.[1];
+  if (ld) return absolute(ld.replace(/\\\//g, '/'), base);
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    const src = attr(m[0], 'src') || attr(m[0], 'data-src') || (attr(m[0], 'srcset').split(/\s/)[0]);
+    if (!src || /\.svg|logo|icon|avatar|sprite|pixel|data:/i.test(src)) continue;
+    const w = Number(attr(m[0], 'width')) || 0;
+    if (w && w < 300) continue;
+    if (/\.(jpe?g|png|webp)/i.test(src) || /uploads|images?\//i.test(src)) return absolute(src, base);
+  }
+  return '';
+}
+
 async function enrich(item) {
   try {
-    const html = await getText(item.url, 8000, 400_000);
+    const html = await getText(item.url, 9000, 2_000_000);
     const meta = metaMap(html);
-    const img = meta['og:image'] || meta['og:image:url'] || meta['twitter:image'] || meta['twitter:image:src'] || meta['image'];
+    const img = meta['og:image'] || meta['og:image:url'] || meta['og:image:secure_url'] || meta['twitter:image'] || meta['twitter:image:src'] || meta['image'] || bodyImage(html, item.url);
     if (img) item.image_url = absolute(img, item.url);
+    else console.warn('news image: none found', item.url, html.length);
     if (!item.title) item.title = meta['og:title'] || plain(html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || '');
     if (!item.snippet) item.snippet = (meta['og:description'] || meta['description'] || '').slice(0, 400);
     if (!item.published_at) {
@@ -126,10 +141,25 @@ async function enrich(item) {
         || html.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1];
       if (d && !isNaN(new Date(d))) item.published_at = new Date(d);
     }
-  } catch {
-    // כתבה שלא נפתחה נשארת עם מה שיש
+  } catch (e) {
+    // כתבה שלא נפתחה נשארת עם מה שיש, ומנסים שוב בהרצה הבאה
+    console.warn('news image: page failed', item.url, String(e.message || e));
   }
   return item;
+}
+
+// כתבות שמורות בלי תמונה מקבלות עוד ניסיון בכל הרצה
+async function backfillImages(token, p_secret) {
+  const urls = (await rpc(token, 'ai_news_missing_images', { p_secret })) || [];
+  let fixed = 0;
+  await pool(urls.map((url) => ({ url, title: 'x', snippet: 'x', published_at: new Date(), image_url: '' })), 5, async (it) => {
+    await enrich(it);
+    if (it.image_url) {
+      await rpc(token, 'ai_news_set_image', { p_secret, p_url: it.url, p_image: it.image_url });
+      fixed++;
+    }
+  });
+  return { tried: urls.length, fixed };
 }
 
 async function pool(items, size, fn) {
@@ -243,7 +273,10 @@ export default async function handler(req, res) {
     for (let round = 0; picked.length < MAX_NEW && fresh.some((l) => l.length > round); round++) {
       for (const list of fresh) if (list[round] && picked.length < MAX_NEW) picked.push(list[round]);
     }
-    if (!picked.length) return res.json({ ok: true, added: 0, report });
+    if (!picked.length) {
+      const images = await backfillImages(token, p_secret);
+      return res.json({ ok: true, added: 0, images, report });
+    }
 
     // 4. תמונה, כותרת ותאריך מתוך עמוד הכתבה, כשחסרים בפיד
     await pool(picked.filter((it) => !it.image_url || !it.title || !it.published_at), 8, enrich);
@@ -273,7 +306,8 @@ export default async function handler(req, res) {
 
     // 6. שמירה. ידיעות שאינן על AI נשמרות מוסתרות, כדי שהסוכן לא יבדוק אותן שוב
     const saved = rows.length ? await rpc(token, 'ai_news_ingest', { p_secret, p_items: rows }) : 0;
-    return res.json({ ok: true, added: rows.filter((r) => r.is_ai).length, saved, checked: ready.length, report });
+    const images = await backfillImages(token, p_secret);
+    return res.json({ ok: true, added: rows.filter((r) => r.is_ai).length, saved, checked: ready.length, images, report });
   } catch (e) {
     console.error('news agent failed', e);
     return res.status(500).json({ ok: false, error: 'הסוכן נכשל, ננסה שוב בהרצה הבאה' });
