@@ -30,7 +30,7 @@
   </main>
 
   <script type="module">
-    import { supabase } from './js/supabase.js';
+    import { supabase, callApi } from './js/supabase.js';
     import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck } from './js/common.js';
 
     registerSW();
@@ -50,21 +50,43 @@
       if (data.some((it) => it.ai_state === 'pending') && polls++ < 30 && !$('q').value.trim()) pollTimer = setTimeout(loadRecent, 6000);
     }
 
+    let searchSeq = 0;
     async function search(q) {
+      const seq = ++searchSeq;
       $('list-title').textContent = `תוצאות עבור "${q}"`;
       const safe = q.replace(/[,()%*\\.:"']/g, ' ').replace(/\s+/g, ' ').trim();
       if (!safe) return loadRecent();
+
+      // חיפוש לפי משמעות רץ במקביל לחיפוש לפי מילים
+      const smart = q.length >= 3 ? callApi('/api/ask', { mode: 'search', q }).catch(() => null) : Promise.resolve(null);
+
       const [words, partial] = await Promise.all([
         supabase.from('library_items').select(COLS)
           .textSearch('search_text', safe, { type: 'websearch', config: 'simple' }).limit(30),
         supabase.from('library_items').select(COLS)
           .or(`title.ilike.*${safe}*,summary.ilike.*${safe}*,note.ilike.*${safe}*,url.ilike.*${safe}*`).limit(30),
       ]);
+      if (seq !== searchSeq) return;
       const error = words.error && partial.error ? words.error : null;
       const seen = new Set();
       const merged = [...(words.data || []), ...(partial.data || [])]
         .filter((it) => !seen.has(it.id) && seen.add(it.id));
-      render(merged, error, 'לא נמצאו פריטים. נסה מילה אחרת.');
+      render(merged, error, 'מחפש גם לפי משמעות...');
+
+      // תוצאות לפי משמעות נוספות מתחת, בלי כפילויות
+      const r = await smart;
+      if (seq !== searchSeq) return;
+      const ids = (r?.ok ? r.items : []).map((x) => x.id).filter((id) => !seen.has(id));
+      let extra = [];
+      if (ids.length) {
+        const { data } = await supabase.from('library_items').select(COLS).in('id', ids);
+        const order = new Map(ids.map((id, i) => [id, i]));
+        extra = (data || []).sort((a, b) => order.get(a.id) - order.get(b.id));
+      }
+      if (seq !== searchSeq) return;
+      if (!merged.length && !extra.length) return render([], error, 'לא נמצאו פריטים. נסה מילה אחרת.');
+      $('items').innerHTML = merged.map(itemCard).join('') +
+        (extra.length ? `<h3 class="related-title">✦ קשור במשמעות</h3>${extra.map(itemCard).join('')}` : '');
     }
 
     function render(data, error, emptyText) {
