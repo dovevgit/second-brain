@@ -7,6 +7,7 @@ import { NEWS_SOURCES, NEWS_TAGS } from './_news_sources.js';
 const MAX_AGE_DAYS = 7;
 const PER_SOURCE = 8;
 const MAX_NEW = 24;
+const AI_WORDS = /\bAI\b|בינה מלאכותית|בינה מלאכותי|\bGPT|ChatGPT|OpenAI|אופן ?AI|Anthropic|אנתרופיק|Claude|קלוד|Gemini|ג'מיני|ג׳מיני|מודל(י)? שפה|צ'?אטבוט|צ׳אטבוט|סוכני?ם? AI|Nvidia|אנבידיה|למידת מכונה|למידה עמוקה|Copilot|קופיילוט|Llama|DeepSeek|Mistral|Perplexity|פרפלקסיטי|xAI|Grok|גרוק|\/ai\/|artificial-intelligence/i;
 const UA = 'Mozilla/5.0 (compatible; SecondBrainNews/1.0; +https://dovevgit.github.io/second-brain/)';
 
 async function rpc(token, fn, body) {
@@ -225,6 +226,8 @@ export default async function handler(req, res) {
       report[src.name] = r.error ? { error: r.error } : { found: r.items.length };
       return r.items
         .filter((it) => !it.published_at || isNaN(it.published_at) || it.published_at.getTime() > since)
+        // במקורות כלליים: רק ידיעות שנראות קשורות ל-AI. המודל בודק שוב אחר כך
+        .filter((it) => src.aiOnly || src.type === 'html' || AI_WORDS.test(`${it.title} ${it.snippet} ${it.url}`))
         .slice(0, PER_SOURCE)
         .map((it) => ({ ...it, source: src.name, source_lang: src.lang, aiOnly: !!src.aiOnly, israel: !!src.israel }));
     }));
