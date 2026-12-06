@@ -22,8 +22,8 @@ export const NEWS_SOURCES = [
   { name: 'OpenAI', lang: 'en', aiOnly: true, type: 'rss', urls: ['https://openai.com/news/rss.xml'] },
   {
     name: 'Anthropic', lang: 'en', aiOnly: true, type: 'html', urls: ['https://www.anthropic.com/news'],
-    // רק כתבות, בלי עמודי קטגוריה
-    linkPattern: /^https:\/\/www\.anthropic\.com\/news\/(?!(announcements|product|policy|research|societal-impacts)$)[a-z0-9-]+$/,
+    // רק כתבות. לעמודי קטגוריה (כמו features או announcements) יש שם של מילה אחת, בלי מקף
+    linkPattern: /^https:\/\/www\.anthropic\.com\/news\/[a-z0-9]+-[a-z0-9-]+$/,
   },
   { name: 'Google AI', lang: 'en', aiOnly: true, type: 'rss', urls: ['https://blog.google/technology/ai/rss/'] },
   { name: 'Hugging Face', lang: 'en', aiOnly: true, type: 'rss', urls: ['https://huggingface.co/blog/feed.xml'] },

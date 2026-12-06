@@ -36,14 +36,15 @@
     import { $, esc, ICONS, requireAuth, renderNav, registerSW, startProcessing } from './js/common.js';
 
     registerSW();
-    const COLS = 'id, url, source, title, title_he, summary_he, image_url, tags, is_israel, published_at, created_at';
+    const COLS = 'id, url, source, source_lang, title, title_he, summary_he, image_url, tags, is_israel, published_at, created_at';
     let rows = [];
     let tag = '';
 
     const rtf = new Intl.RelativeTimeFormat('he', { numeric: 'auto' });
     function ago(iso) {
       const min = Math.round((Date.now() - new Date(iso)) / 60000);
-      if (min < 60) return rtf.format(-Math.max(min, 1), 'minute');
+      if (min < 2) return 'עכשיו';
+      if (min < 60) return rtf.format(-min, 'minute');
       if (min < 60 * 24) return rtf.format(-Math.round(min / 60), 'hour');
       return rtf.format(-Math.round(min / 1440), 'day');
     }
@@ -57,7 +58,7 @@
 
     function card(n, big = false) {
       const title = n.title_he || n.title;
-      const orig = n.title_he && n.title_he !== n.title ? `<p class="news-orig" lang="en" dir="auto">${esc(n.title)}</p>` : '';
+      const orig = n.source_lang === 'en' && n.title_he ? `<p class="news-orig" lang="en" dir="auto">${esc(n.title)}</p>` : '';
       return `
         <article class="news-card${big ? ' lead' : ''}">
           <a href="${esc(n.url)}" target="_blank" rel="noopener" class="news-img-link" tabindex="-1" aria-hidden="true">${image(n)}</a>
