@@ -23,11 +23,12 @@
       <div class="divider"><span>או</span></div>
 
       <label for="file">העלאת קובץ</label>
-      <label class="btn secondary file-btn" for="file">בחר קובץ</label>
-      <input id="file" type="file" class="sr-only"
-        accept=".pdf,.doc,.docx,.mp4,.mov,.webm,image/*,video/mp4,video/quicktime,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <label class="btn secondary file-btn" for="file">בחר קובץ או כמה קבצים</label>
+      <input id="file" type="file" class="sr-only" multiple
+        accept=".pdf,.doc,.docx,.pptx,.mp4,.mov,.webm,image/*,video/mp4,video/quicktime,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation">
       <p id="file-name" class="meta"></p>
-      <p class="meta">אפשר להעלות PDF, מסמכי Word, תמונות וסרטונים, בגודל של עד 20MB לכל קובץ.</p>
+      <p class="meta">אפשר להעלות PDF, מסמכי Word, מצגות PowerPoint, תמונות וסרטונים, בגודל של עד 50MB לכל קובץ. אפשר לבחור כמה קבצים בבת אחת.</p>
+      <ul id="queue" class="queue" aria-live="polite"></ul>
 
       <button class="btn" type="submit" id="save-btn">שמור</button>
       <div id="save-msg" class="msg" role="status"></div>
@@ -37,16 +38,16 @@
   </main>
 
   <script type="module">
-    import { supabase } from './js/supabase.js';
+    import { supabase, callApi } from './js/supabase.js';
     import { $, esc, requireAuth, renderNav, watchOnline, registerSW, startProcessing } from './js/common.js';
 
     registerSW();
     const user = await requireAuth();
 
-    const MAX_BYTES = 20 * 1024 * 1024;
-    const DOC_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    const MAX_BYTES = 50 * 1024 * 1024;
+    const DOC_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'];
     const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm'];
-    const EXT_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: DOC_TYPES[2], mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
+    const EXT_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: DOC_TYPES[2], pptx: DOC_TYPES[3], mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
 
     const msg = (html, cls = '') => { $('save-msg').className = `msg ${cls}`; $('save-msg').innerHTML = html; };
 
@@ -103,28 +104,54 @@
       done(data.id);
     }
 
+    // שומר קובץ אחד. מחזיר { id } או { error }
     async function saveFile(original) {
       const type = fileType(original);
       if (!(type.startsWith('image/') || DOC_TYPES.includes(type) || VIDEO_TYPES.includes(type))) {
-        return msg('⚠ סוג הקובץ לא נתמך. אפשר להעלות PDF, מסמכי Word, תמונות וסרטונים (MP4, MOV או WebM).', 'error');
+        return { error: 'סוג הקובץ לא נתמך' };
       }
-      if (original.size > MAX_BYTES) return msg('⚠ הקובץ גדול מ-20MB, ולכן הוא לא נשמר.', 'error');
+      if (original.size > MAX_BYTES) return { error: 'הקובץ גדול מ-50MB' };
 
-      msg('מעלה את הקובץ...');
       const file = await shrinkImage(original);
       const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
       const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const up = await supabase.storage.from('library-files').upload(path, file, { contentType: fileType(file) });
-      if (up.error) return msg('⚠ ההעלאה נכשלה. נסה שוב.', 'error');
+      if (up.error) return { error: 'ההעלאה נכשלה' };
 
       const { data, error } = await supabase.from('library_items')
         .insert({ kind: 'file', file_path: path, file_type: fileType(file), title: original.name.replace(/\.[^.]+$/, ''), ai_state: 'pending' })
         .select('id').single();
       if (error) {
         await supabase.storage.from('library-files').remove([path]);
-        return msg('⚠ לא הצלחתי לשמור את הקובץ. נסה שוב.', 'error');
+        return { error: 'לא הצלחתי לשמור' };
       }
-      done(data.id);
+      return { id: data.id };
+    }
+
+    // כמה קבצים: מעלים אחד אחרי השני, ואז מסכמים שניים בכל פעם
+    async function saveFiles(files) {
+      const list = $('queue');
+      list.innerHTML = files.map((f, i) => `<li id="q${i}"><span>${esc(f.name)}</span><span class="state">ממתין</span></li>`).join('');
+      const setState = (i, text, cls = '') => { const li = $(`q${i}`); li.className = cls; li.querySelector('.state').textContent = text; };
+      const saved = [];
+      for (let i = 0; i < files.length; i++) {
+        setState(i, 'מעלה...');
+        const r = await saveFile(files[i]);
+        if (r.error) setState(i, `⚠ ${r.error}`, 'error');
+        else { setState(i, '✓ נשמר, מסכם...', 'ok'); saved.push({ i, id: r.id }); }
+      }
+      const ok = saved.length;
+      msg(ok ? `✓ נשמרו ${ok} מתוך ${files.length} קבצים. התקצירים נוצרים עכשיו. אפשר לעבור למסך אחר, והעיבוד ימשיך.` : '⚠ אף קובץ לא נשמר.', ok ? 'ok' : 'error');
+      $('save-form').reset();
+      $('file-name').textContent = '';
+      const worker = async () => {
+        while (saved.length) {
+          const { i, id } = saved.shift();
+          const r = await callApi('/api/process', { id }).catch(() => ({ ok: false }));
+          setState(i, r.ok ? '✓ מסוכם' : '⚠ הסיכום נכשל, אפשר לנסות שוב בדף הפריט', r.ok ? 'ok' : 'error');
+        }
+      };
+      await Promise.all([worker(), worker()]);
     }
 
     function done(id) {
@@ -139,20 +166,28 @@
       watchOnline($('offline'));
 
       $('file').addEventListener('change', () => {
-        const f = $('file').files[0];
-        $('file-name').textContent = f ? `נבחר: ${f.name}` : '';
-        if (f) $('url').value = '';
+        const files = [...$('file').files];
+        $('file-name').textContent = files.length === 1 ? `נבחר: ${files[0].name}` : files.length ? `נבחרו ${files.length} קבצים` : '';
+        if (files.length) $('url').value = '';
       });
 
       $('save-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!navigator.onLine) return msg('⚠ אין חיבור לאינטרנט.', 'error');
         const url = $('url').value.trim();
-        const file = $('file').files[0];
-        if (!url && !file) return msg('⚠ צריך להדביק קישור או לבחור קובץ.', 'error');
+        const files = [...$('file').files];
+        if (!url && !files.length) return msg('⚠ צריך להדביק קישור או לבחור קובץ.', 'error');
         $('save-btn').disabled = true;
         try {
-          url ? await saveLink(url) : await saveFile(file);
+          if (url) await saveLink(url);
+          else if (files.length === 1) {
+            msg('מעלה את הקובץ...');
+            const r = await saveFile(files[0]);
+            r.error ? msg(`⚠ ${r.error}. אפשר להעלות PDF, מסמכי Word, מצגות PowerPoint, תמונות וסרטונים עד 50MB.`, 'error') : done(r.id);
+          } else {
+            msg(`מעלה ${files.length} קבצים...`);
+            await saveFiles(files);
+          }
         } finally {
           $('save-btn').disabled = false;
         }

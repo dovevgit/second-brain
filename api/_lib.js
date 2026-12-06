@@ -121,11 +121,12 @@ export async function uploadToGemini(buffer, mimeType, displayName) {
   return { fileData: { mimeType, fileUri: file.uri } };
 }
 
-// קריאת טקסט ממסמך Word (docx): קובץ zip שבתוכו word/document.xml
+// קריאה של קבצים מתוך קובץ zip (מסמכי Word ומצגות PowerPoint הם קובצי zip)
 import { inflateRawSync } from 'node:zlib';
-export function docxText(buf) {
+function zipEntries(buf, wanted) {
+  const out = {};
   const eocd = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  if (eocd < 0) return '';
+  if (eocd < 0) return out;
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   for (let i = 0; i < count; i++) {
@@ -136,16 +137,36 @@ export function docxText(buf) {
     const commentLen = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nameLen);
-    if (name === 'word/document.xml') {
+    if (wanted(name)) {
       const lName = buf.readUInt16LE(local + 26);
       const lExtra = buf.readUInt16LE(local + 28);
       const data = buf.subarray(local + 30 + lName + lExtra, local + 30 + lName + lExtra + size);
-      const xml = (method === 8 ? inflateRawSync(data) : data).toString('utf8');
-      return xml.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim();
+      out[name] = (method === 8 ? inflateRawSync(data) : data).toString('utf8');
     }
     p += 46 + nameLen + extraLen + commentLen;
   }
-  return '';
+  return out;
+}
+
+const xmlText = (xml, para) => decode(xml.replace(para, '\n').replace(/<[^>]+>/g, '')).replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+
+export function docxText(buf) {
+  const xml = zipEntries(buf, (n) => n === 'word/document.xml')['word/document.xml'];
+  return xml ? xmlText(xml, /<\/w:p>/g) : '';
+}
+
+// טקסט מכל השקפים, לפי הסדר, ואחריו הערות הדובר
+export function pptxText(buf) {
+  const files = zipEntries(buf, (n) => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(n));
+  const num = (n) => Number(n.match(/(\d+)\.xml$/)[1]);
+  const slides = Object.keys(files).filter((n) => n.includes('/slides/')).sort((a, b) => num(a) - num(b));
+  const parts = slides.map((n) => {
+    const notes = files[`ppt/notesSlides/notesSlide${num(n)}.xml`];
+    const text = xmlText(files[n], /<\/a:p>/g);
+    const noteText = notes ? xmlText(notes, /<\/a:p>/g).replace(/^\d+$/m, '').trim() : '';
+    return `שקף ${num(n)}:\n${text}${noteText ? `\nהערות: ${noteText}` : ''}`;
+  });
+  return parts.join('\n\n');
 }
 
 // הורדת דף אינטרנט והפיכתו לטקסט

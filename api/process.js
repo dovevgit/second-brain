@@ -1,13 +1,14 @@
 // עיבוד פריט חדש: קריאת התוכן, תקציר + תגיות + נושא מ-Gemini, וטביעת משמעות.
 import {
   setCors, getToken, getUser, db, downloadFile, gemini, embed, toVector,
-  uploadToGemini, docxText, fetchPage,
+  uploadToGemini, docxText, pptxText, fetchPage,
 } from './_lib.js';
 
 export const config = { maxDuration: 60 };
 
 const INLINE_LIMIT = 14 * 1024 * 1024; // מעל זה שולחים דרך שירות הקבצים של Gemini
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 const SYSTEM = `אתה מסכם חומרי לימוד לספרייה אישית של מי שלומד להיות מיישם AI.
 כללים מחייבים:
@@ -87,6 +88,9 @@ export default async function handler(req, res) {
       if (type === DOCX) {
         pageText = docxText(buf).slice(0, 30000);
         parts.push({ text: pageText ? `תוכן המסמך:\n${pageText}` : '(לא הצלחתי לקרוא את המסמך)' });
+      } else if (type === PPTX) {
+        pageText = pptxText(buf).slice(0, 30000);
+        parts.push({ text: pageText ? `תוכן המצגת (הטקסט של השקפים והערות הדובר):\n${pageText}` : '(לא הצלחתי לקרוא את המצגת)' });
       } else if (type === 'application/msword') {
         parts.push({ text: '(מסמך Word בפורמט ישן, שאי אפשר לקרוא את התוכן שלו)' });
       } else if (type.startsWith('video/') || buf.length > INLINE_LIMIT) {
