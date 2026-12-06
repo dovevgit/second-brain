@@ -90,7 +90,7 @@
     async function load() {
       const since = new Date(Date.now() - 7 * 86400000).toISOString();
       const { data, error } = await supabase.from('ai_news').select(COLS)
-        .gte('published_at', since).order('published_at', { ascending: false }).limit(80);
+        .gte('published_at', since).not('image_url', 'is', null).order('published_at', { ascending: false }).limit(80);
       if (error) return ($('news').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את החדשות. נסה לרענן את הדף.</p>');
       rows = data;
       const last = data.reduce((m, n) => (n.created_at > m ? n.created_at : m), '');

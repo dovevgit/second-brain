@@ -215,6 +215,8 @@ const SYSTEM = `אתה עורך חדשות של אתר חדשות בינה מל�
 
 const HEBREW = /[֐-׿]/;
 const FOREIGN = /[؀-ۿЀ-ӿ一-鿿]/;
+// כותרת קצרה מדי היא כנראה כותרת שנקטעה (למשל באמצע ״מנכ״ל״), ואז מציגים את הכותרת המקורית
+const goodHebrew = (s, min) => typeof s === 'string' && s.trim().length >= min && HEBREW.test(s) && !FOREIGN.test(s);
 
 async function hebrewize(items) {
   const list = items.map((it, i) => `[${i}] מקור: ${it.source}\nכותרת: ${it.title}\nתקציר: ${it.snippet || 'אין'}`).join('\n\n');

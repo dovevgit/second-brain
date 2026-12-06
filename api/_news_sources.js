@@ -2,6 +2,7 @@
 // aiOnly: המקור עוסק רק ב-AI. במקורות כלליים הסוכן מסנן ומשאיר רק ידיעות על AI.
 // כשיש כמה כתובות, הסוכן משתמש בראשונה שעובדת.
 // Geektime הוסר: האתר חוסם קריאה אוטומטית של הפיד (שגיאה 403), ואנחנו מכבדים את זה.
+// ישראל היום הוסר: בפיד אין תמונות, והאתר חוסם קריאה אוטומטית של עמודי הכתבות (403), כך שאי אפשר להביא תמונה.
 
 export const NEWS_SOURCES = [
   // ישראל
@@ -11,7 +12,6 @@ export const NEWS_SOURCES = [
     name: 'כלכליסט', lang: 'he', israel: true, type: 'rss',
     urls: ['https://www.calcalist.co.il/Integration/StoryRss4.xml', 'https://www.calcalist.co.il/Integration/StoryRss3674.xml'],
   },
-  { name: 'ישראל היום', lang: 'he', israel: true, type: 'rss', urls: ['https://www.israelhayom.co.il/rss.xml'] },
   {
     name: 'זירת AI', lang: 'he', israel: true, aiOnly: true, type: 'html',
     urls: ['https://ziratai.org/news', 'https://ziratai.org/'],
