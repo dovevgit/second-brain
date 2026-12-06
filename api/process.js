@@ -65,6 +65,19 @@ export default async function handler(req, res) {
   }
   if (!item) return res.status(404).json({ ok: false, error: 'הפריט לא נמצא' });
 
+  // אחרי עריכה ידנית: רק מחשבים מחדש את טביעת המשמעות, בלי לסכם שוב
+  if (req.body?.mode === 'embed') {
+    try {
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      const vec = await embed(`title: ${item.title || 'none'} | text: ${item.summary || ''}\n${tags.join(', ')}\n${item.note || ''}\n${(item.content_text || '').slice(0, 6000)}`);
+      await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: { embedding: toVector(vec) } });
+      return res.status(200).json({ ok: true });
+    } catch (e) {
+      console.error('re-embed failed', id, e.message);
+      return res.status(500).json({ ok: false, error: 'לא הצלחתי לעדכן את החיפוש החכם' });
+    }
+  }
+
   try {
     await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: { ai_state: 'pending' } });
 

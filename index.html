@@ -34,7 +34,7 @@
     import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck } from './js/common.js';
 
     registerSW();
-    const COLS = 'id, kind, url, file_type, title, summary, topic, ai_state, created_at, updated_at';
+    const COLS = 'id, kind, url, file_type, title, summary, topic, status, ai_state, created_at, updated_at';
     let pollTimer, polls = 0, retried = new Set();
 
     async function loadRecent() {

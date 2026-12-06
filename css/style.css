@@ -168,3 +168,26 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (min-width: 900px) { .ask-bar { max-width: 720px; } }
 .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .btn.small { width: auto; min-height: 36px; margin: 0; padding: 0 14px; font-size: 14px; }
+
+/* ---- אבן דרך 7 ---- */
+textarea { width: 100%; padding: 12px; font: inherit; border: 1px solid var(--sand); border-radius: 12px; background: var(--white); color: var(--text); resize: vertical; }
+textarea:focus { outline: 2px solid var(--teal); border-color: var(--teal); }
+.row { display: flex; gap: 12px; }
+.row .btn { margin-top: 12px; }
+.status-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.radio { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; border: 1px solid var(--sand); border-radius: 999px; background: var(--white); font-size: 16px; cursor: pointer; }
+.radio input { accent-color: var(--teal-dark); width: 18px; height: 18px; margin: 0; }
+.radio:has(input:checked) { border-color: var(--teal-dark); background: var(--teal-light); }
+.link-btn { background: none; border: 0; color: var(--teal-dark); text-decoration: underline; font: inherit; cursor: pointer; padding: 8px; }
+.badge.status-important { background: #FDE7D3; }
+.badge.status-read { background: var(--teal-light); }
+.item-body .badge + .badge { margin-inline-start: 6px; }
+.item-body { position: relative; }
+.topic-card { align-items: center; }
+.topic-card .chev { margin-inline-start: auto; color: var(--text-2); }
+.topic-card .chev svg { transform: scaleX(-1); }
+.filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px; }
+.chip-btn { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--sand); background: var(--white); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.chip-btn.active { background: var(--teal-dark); border-color: var(--teal-dark); color: var(--white); }
+.bottom-nav a { min-width: 64px; padding: 6px 8px; }
+[hidden] { display: none !important; }

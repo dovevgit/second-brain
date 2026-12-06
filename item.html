@@ -22,10 +22,11 @@
   </main>
 
   <script type="module">
-    import { supabase } from './js/supabase.js';
+    import { supabase, callApi } from './js/supabase.js';
     import { $, esc, ICONS, kindIcon, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck } from './js/common.js';
     let polls = 0;
 
+    const STATUSES = [{ id: 'to_read', label: 'לקרוא' }, { id: 'read', label: 'קראתי' }, { id: 'important', label: 'חשוב' }];
     registerSW();
     const user = await requireAuth();
 
@@ -72,6 +73,34 @@
         ${summary}
         ${retry}
         ${tags.length ? `<h2>תגיות</h2><p class="chips">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        ${item.ai_state !== 'pending' ? '<button class="btn secondary" id="edit">✎ עריכת כותרת, תקציר, תגיות ונושא</button>' : ''}
+        <form id="edit-form" class="card" hidden>
+          <label for="e-title">כותרת</label>
+          <input id="e-title" type="text" maxlength="200">
+          <label for="e-summary">תקציר</label>
+          <textarea id="e-summary" rows="6" maxlength="2000"></textarea>
+          <label for="e-tags">תגיות, מופרדות בפסיק</label>
+          <input id="e-tags" type="text" maxlength="300">
+          <label for="e-topic">נושא</label>
+          <input id="e-topic" type="text" maxlength="60" list="topics-list">
+          <datalist id="topics-list"></datalist>
+          <div class="row">
+            <button class="btn" type="submit">שמור</button>
+            <button class="btn secondary" type="button" id="edit-cancel">ביטול</button>
+          </div>
+          <p id="edit-msg" class="msg" role="status"></p>
+        </form>
+
+        <h2>סטטוס</h2>
+        <div class="status-group" role="radiogroup" aria-label="סטטוס">
+          ${STATUSES.map((st) => `<label class="radio"><input type="radio" name="status" value="${st.id}" ${item.status === st.id ? 'checked' : ''}><span>${st.label}</span></label>`).join('')}
+          ${item.status ? '<button class="link-btn" type="button" id="status-clear">ניקוי</button>' : ''}
+        </div>
+
+        <h2><label for="note">הערות אישיות</label></h2>
+        <textarea id="note" rows="3" maxlength="4000" placeholder="הוסף הערה...">${esc(item.note || '')}</textarea>
+        <p id="note-msg" class="msg" role="status"></p>
+
         <button class="btn" id="open">${ICONS.open}<span>פתח מקור</span></button>
         <p id="open-msg" class="msg" role="status"></p>
 
@@ -86,6 +115,7 @@
         </div>`;
 
       $('open').addEventListener('click', () => openSource(item));
+      wireManage(item);
       if (canRetry) $('retry').addEventListener('click', async () => {
         $('retry').disabled = true;
         $('retry-msg').className = 'msg';
@@ -98,6 +128,70 @@
       $('delete').addEventListener('click', () => { $('confirm').hidden = false; $('delete').hidden = true; $('confirm-no').focus(); });
       $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; $('delete').hidden = false; });
       $('confirm-yes').addEventListener('click', () => deleteItem(item));
+    }
+
+    async function update(id, fields) {
+      const { error } = await supabase.from('library_items').update(fields).eq('id', id);
+      return !error;
+    }
+
+    function flash(el, ok, text) {
+      el.className = ok ? 'msg ok' : 'msg error';
+      el.textContent = ok ? `✓ ${text}` : '⚠ לא הצלחתי לשמור. נסה שוב.';
+      if (ok) setTimeout(() => { if (el.textContent === `✓ ${text}`) el.textContent = ''; }, 2500);
+    }
+
+    function wireManage(item) {
+      // סטטוס: נשמר מיד
+      document.querySelectorAll('input[name="status"]').forEach((r) => r.addEventListener('change', async () => {
+        item.status = r.value;
+        flash($('note-msg'), await update(item.id, { status: r.value }), 'הסטטוס נשמר');
+      }));
+      $('status-clear')?.addEventListener('click', async () => {
+        if (await update(item.id, { status: null })) { item.status = null; render(item); }
+      });
+
+      // הערה: נשמרת לבד, שנייה אחרי שמפסיקים להקליד
+      let t;
+      $('note').addEventListener('input', () => {
+        clearTimeout(t);
+        t = setTimeout(async () => {
+          const note = $('note').value.trim() || null;
+          item.note = note;
+          flash($('note-msg'), await update(item.id, { note }), 'ההערה נשמרה');
+        }, 1000);
+      });
+
+      // עריכה
+      const edit = $('edit');
+      if (!edit) return;
+      edit.addEventListener('click', async () => {
+        $('e-title').value = item.title || '';
+        $('e-summary').value = item.summary || '';
+        $('e-tags').value = (item.tags || []).join(', ');
+        $('e-topic').value = item.topic || '';
+        const { data } = await supabase.from('library_items').select('topic').not('topic', 'is', null);
+        $('topics-list').innerHTML = [...new Set((data || []).map((r) => r.topic))].map((x) => `<option value="${esc(x)}">`).join('');
+        $('edit-form').hidden = false;
+        edit.hidden = true;
+        $('e-summary').focus();
+      });
+      $('edit-cancel').addEventListener('click', () => { $('edit-form').hidden = true; edit.hidden = false; });
+      $('edit-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fields = {
+          title: $('e-title').value.trim() || item.title,
+          summary: $('e-summary').value.trim() || null,
+          tags: [...new Set($('e-tags').value.split(/[,،]/).map((x) => x.trim()).filter(Boolean))].slice(0, 10),
+          topic: $('e-topic').value.trim() || null,
+        };
+        if (!(await update(item.id, fields))) return flash($('edit-msg'), false);
+        // טביעת המשמעות מתעדכנת לפי הטקסט החדש, כדי שהחיפוש החכם והצ'אט ימצאו אותו
+        callApi('/api/process', { id: item.id, mode: 'embed' }).catch(() => {});
+        Object.assign(item, fields);
+        render(item);
+        flash($('note-msg'), true, 'השינויים נשמרו');
+      });
     }
 
     async function deleteItem(item) {

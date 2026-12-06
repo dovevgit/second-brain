@@ -1,7 +1,7 @@
 // service worker פשוט: מאפשר התקנה, ושומר את קבצי המסכים לפתיחה מהירה.
 // הנתונים עצמם תמיד מגיעים מהרשת.
-const CACHE = 'second-brain-v16';
-const SHELL = ['./', 'index.html', 'login.html', 'save.html', 'item.html', 'chat.html', 'css/style.css',
+const CACHE = 'second-brain-v17';
+const SHELL = ['./', 'index.html', 'login.html', 'save.html', 'item.html', 'chat.html', 'topics.html', 'css/style.css',
   'js/common.js', 'js/supabase.js', 'js/config.js', 'manifest.json', 'icons/hero.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

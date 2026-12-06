@@ -17,6 +17,8 @@ export const ICONS = {
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
+  download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
 };
 
@@ -41,6 +43,7 @@ export function renderNav(active) {
   const items = [
     { id: 'home', href: 'index.html', label: 'בית', icon: ICONS.home },
     { id: 'save', href: 'save.html', label: 'שמירה', icon: ICONS.save },
+    { id: 'topics', href: 'topics.html', label: 'נושאים', icon: ICONS.folder },
     { id: 'chat', href: 'chat.html', label: "צ'אט", icon: ICONS.chat },
   ];
   const nav = document.createElement('nav');
@@ -64,6 +67,11 @@ export function startProcessing(id) {
 // פריט שתקוע במצב "מעבד" יותר מ-3 דקות כנראה לא עובד
 export const isStuck = (item) => item.ai_state === 'pending' && Date.now() - new Date(item.updated_at || item.created_at) > 3 * 60 * 1000;
 
+const STATUS_LABEL = { to_read: '📖 לקרוא', read: '✓ קראתי', important: '★ חשוב' };
+export function statusChip(item) {
+  return item.status ? `<span class="badge status-${item.status}">${STATUS_LABEL[item.status]}</span>` : '';
+}
+
 export function aiBadge(item) {
   if (item.ai_state === 'pending') return `<span class="badge">${ICONS.clock}<span>מעבד...</span></span>`;
   if (item.ai_state === 'failed') return '<span class="badge error">⚠ לא עובד</span>';
@@ -79,7 +87,7 @@ export function itemCard(item) {
         <span class="item-title">${esc(item.title || item.url || 'פריט בלי כותרת')}</span>
         <span class="meta">נושא: ${esc(item.topic || 'עוד לא נקבע')}</span>
         ${summary}
-        ${aiBadge(item)}
+        ${statusChip(item)}${aiBadge(item)}
       </span>
     </a>`;
 }
