@@ -103,7 +103,7 @@
         if (shortId) u = new URL(`https://www.youtube.com/watch?v=${shortId}`);
         else if (yt === 'youtube.com') u.hostname = 'www.youtube.com';
         [...u.searchParams.keys()].forEach((k) => {
-          if (/^(utm_|hsa_|gad_|gclid|gbraid|wbraid|fbclid|igsh|mc_|si$|ref_src)/i.test(k)) u.searchParams.delete(k);
+          if (/^(utm_|hsa_|gad_|gclid|gbraid|wbraid|fbclid|igsh|igshid|knvt|mc_|si$|ref_src|feature$)/i.test(k)) u.searchParams.delete(k);
         });
         return u.toString();
       } catch { return raw; }
