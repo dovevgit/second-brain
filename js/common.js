@@ -20,6 +20,16 @@ export const ICONS = {
   folder: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
   download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
   image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>',
+  arrowBack: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>',
+  gears: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="10" r="3"/><path d="M9 4v2M9 14v2M3 10h2M13 10h2M4.8 5.8l1.4 1.4M11.8 12.8l1.4 1.4M4.8 14.2l1.4-1.4M11.8 7.2l1.4-1.4"/><circle cx="17" cy="17" r="2"/><path d="M17 13.5v1.5M17 19v1.5M13.5 17H15M19 17h1.5"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>',
+  layout: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>',
+  code: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  robot: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6M2 13h3M19 13h3"/></svg>',
+  book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
 };
 
@@ -35,7 +45,31 @@ export function itemType(item) {
   return 'link';
 }
 
+// צבע וסמל לכל נושא, כמו בהדמיות המסכים
+const TOPIC_STYLES = [
+  [/פרומפט/, 'pen', 'teal'],
+  [/כלי AI|מודל|LLM/, 'sparkle', 'orange'],
+  [/תוכן|מדיה|תמונ|וידאו/, 'image', 'sand'],
+  [/אפיון|עיצוב|UX|UI/, 'layout', 'teal'],
+  [/פיתוח|Vibe|קוד|Git/, 'code', 'sand'],
+  [/סייבר|נגישות|אבטח/, 'shield', 'orange'],
+  [/סוכנ/, 'robot', 'teal'],
+  [/אוטומצ/, 'gears', 'teal'],
+];
+export function topicStyle(topic) {
+  for (const [re, icon, color] of TOPIC_STYLES) if (re.test(topic || '')) return { icon: ICONS[icon], color };
+  return { icon: ICONS.book, color: 'sand' };
+}
+
 export const TYPE_LABELS = { video: 'סרטונים', doc: 'מסמכים ומצגות', image: 'תמונות', link: 'קישורים' };
+
+// בכרטיס: סרטון מקבל נגן, וכל השאר את הסמל של הנושא שלו
+function cardIcon(item) {
+  return itemType(item) === 'video' ? ICONS.play : item.topic ? topicStyle(item.topic).icon : kindIcon(item);
+}
+function cardColor(item) {
+  return itemType(item) === 'video' ? 'orange' : topicStyle(item.topic).color;
+}
 
 export function kindIcon(item) {
   return { video: ICONS.play, doc: ICONS.doc, image: ICONS.image, link: ICONS.link }[itemType(item)];
@@ -94,7 +128,7 @@ export function itemCard(item) {
   const summary = item.summary ? `<p class="summary">${esc(item.summary)}</p>` : '';
   return `
     <a class="card item-card" href="item.html?id=${encodeURIComponent(item.id)}">
-      <span class="kind-icon" title="${TYPE_LABELS[itemType(item)]}">${kindIcon(item)}</span>
+      <span class="kind-icon ${cardColor(item)}" title="${TYPE_LABELS[itemType(item)]}">${cardIcon(item)}</span>
       <span class="item-body">
         <span class="item-title">${esc(item.title || item.url || 'פריט בלי כותרת')}</span>
         <span class="meta">נושא: ${esc(item.topic || 'עוד לא נקבע')}</span>

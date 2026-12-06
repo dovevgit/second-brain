@@ -13,17 +13,17 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <header class="app-header"><span></span><h1>שמירת פריט חדש</h1><span></span></header>
   <main class="page with-nav">
-    <h1>שמירת פריט חדש</h1>
 
-    <form id="save-form" class="card" novalidate>
+    <form id="save-form" class="plain-form" novalidate>
       <label for="url">קישור</label>
       <input id="url" type="url" inputmode="url" placeholder="הדבקת קישור" autocomplete="off">
 
       <div class="divider"><span>או</span></div>
 
       <label for="file">העלאת קובץ</label>
-      <label class="btn secondary file-btn" for="file">בחר קובץ או כמה קבצים</label>
+      <label class="btn secondary file-btn" for="file"><span id="clip"></span>בחר קובץ או כמה קבצים</label>
       <input id="file" type="file" class="sr-only" multiple
         accept=".pdf,.doc,.docx,.pptx,.mp4,.mov,.webm,image/*,video/mp4,video/quicktime,video/webm,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation">
       <p id="file-name" class="meta"></p>
@@ -39,7 +39,7 @@
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, requireAuth, renderNav, watchOnline, registerSW, startProcessing } from './js/common.js';
+    import { $, esc, ICONS, requireAuth, renderNav, watchOnline, registerSW, startProcessing } from './js/common.js';
 
     registerSW();
 
@@ -183,6 +183,7 @@
 
     if (user) {
       renderNav('save');
+      $('clip').innerHTML = ICONS.clip;
       watchOnline($('offline'));
 
       $('file').addEventListener('change', () => {

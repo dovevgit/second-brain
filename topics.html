@@ -13,11 +13,8 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <header class="app-header"><span></span><h1 id="title">נושאים</h1><a href="topics.html" class="icon-btn" id="back" aria-label="חזרה לכל הנושאים" hidden></a></header>
   <main class="page with-nav">
-    <header class="top-bar">
-      <a href="topics.html" class="icon-btn" id="back" aria-label="חזרה לכל הנושאים" hidden></a>
-      <h1 id="title">נושאים</h1>
-    </header>
 
     <div id="tools">
       <button class="btn secondary" id="backup"><span id="backup-icon"></span><span>הורדת גיבוי</span></button>
@@ -42,7 +39,7 @@
 
   <script type="module">
     import { supabase } from './js/supabase.js';
-    import { $, esc, ICONS, itemCard, itemType, TYPE_LABELS, requireAuth, renderNav, registerSW } from './js/common.js';
+    import { $, esc, ICONS, itemCard, itemType, topicStyle, TYPE_LABELS, requireAuth, renderNav, registerSW } from './js/common.js';
 
     registerSW();
     const user = await requireAuth();
@@ -67,7 +64,7 @@
       $('list').innerHTML = sorted.length
         ? sorted.map(([name, n]) => `
             <a class="card item-card topic-card" href="topics.html?t=${encodeURIComponent(name)}">
-              <span class="kind-icon">${ICONS.folder}</span>
+              <span class="kind-icon ${topicStyle(name).color}">${topicStyle(name).icon}</span>
               <span class="item-body"><span class="item-title">${esc(name)}</span><span class="meta">${n === 1 ? 'פריט אחד' : `${n} פריטים`}</span></span>
               <span class="chev">${ICONS.back}</span>
             </a>`).join('')
@@ -124,7 +121,7 @@
 
     if (user) {
       renderNav('topics');
-      $('back').innerHTML = ICONS.back;
+      $('back').innerHTML = ICONS.arrowBack;
       $('backup-icon').innerHTML = ICONS.download;
       $('backup').addEventListener('click', backup);
       document.querySelectorAll('#status-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {

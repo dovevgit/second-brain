@@ -13,11 +13,8 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <header class="app-header"><span></span><h1 id="title">טוען...</h1><a href="index.html" class="icon-btn" id="back" aria-label="חזרה"></a></header>
   <main class="page with-nav">
-    <header class="top-bar">
-      <a href="index.html" class="icon-btn" id="back" aria-label="חזרה"></a>
-      <h1 id="title">טוען...</h1>
-    </header>
     <div id="content"></div>
   </main>
 
@@ -32,7 +29,7 @@
 
     if (user) {
       renderNav('');
-      $('back').innerHTML = ICONS.back;
+      $('back').innerHTML = ICONS.arrowBack;
       $('back').addEventListener('click', (e) => {
         if (history.length > 1 && document.referrer.startsWith(location.origin)) { e.preventDefault(); history.back(); }
       });

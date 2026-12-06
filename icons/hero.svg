@@ -1,6 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" fill="none" stroke="#F9F4E9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M60 22c-8-6-22-8-34-6v46c12-2 26 0 34 6 8-6 22-8 34-6V16c-12-2-26 0-34 6z"/>
-  <path d="M60 22v46"/>
-  <path d="M60 6v6M46 9l3 5M74 9l-3 5"/>
-  <path d="M10 44c4-6 4-12 0-18M110 44c-4-6-4-12 0-18" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150">
+  <!-- כתם צבע טורקיז בסגנון מכחול -->
+  <path fill="#2A9097" d="M4 48c18-30 62-36 98-30 26 4 44-8 74-6 40 2 86 10 106 38 16 22 8 52-10 70-20 20-56 18-84 20-36 2-62 6-96 2-30-4-70-6-86-30-10-16-12-44-2-64z"/>
+  <path fill="#33A2A8" opacity=".55" d="M40 60c22-18 70-22 110-16s70 2 104 10c20 5 30 18 24 32-30-8-70-6-108-4-44 2-86 4-130-6 0-6-2-12 0-16z"/>
+  <!-- נייר דבק -->
+  <rect x="128" y="2" width="64" height="20" rx="2" fill="#D7C1A6" opacity=".9" transform="rotate(-3 160 12)"/>
+  <!-- ספר פתוח -->
+  <g fill="none" stroke="#F9F4E9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M160 58c-12-8-30-10-46-7v48c16-3 34-1 46 7 12-8 30-10 46-7V51c-16-3-34-1-46 7z"/>
+    <path d="M160 58v48"/>
+    <path d="M124 64c9-1 18 0 26 4M124 74c9-1 18 0 26 4M124 84c9-1 18 0 26 4M170 68c8-4 17-5 26-4M170 78c8-4 17-5 26-4M170 88c8-4 17-5 26-4" stroke-width="2"/>
+    <!-- עלי דפנה -->
+    <path d="M96 112c-10-14-12-32-4-48" stroke-width="2.5"/>
+    <path d="M224 112c10-14 12-32 4-48" stroke-width="2.5"/>
+  </g>
+  <g fill="#F9F4E9">
+    <ellipse cx="90" cy="76" rx="4" ry="8" transform="rotate(-25 90 76)"/><ellipse cx="88" cy="92" rx="4" ry="8" transform="rotate(-10 88 92)"/><ellipse cx="94" cy="106" rx="4" ry="8" transform="rotate(10 94 106)"/>
+    <ellipse cx="230" cy="76" rx="4" ry="8" transform="rotate(25 230 76)"/><ellipse cx="232" cy="92" rx="4" ry="8" transform="rotate(10 232 92)"/><ellipse cx="226" cy="106" rx="4" ry="8" transform="rotate(-10 226 106)"/>
+  </g>
 </svg>
