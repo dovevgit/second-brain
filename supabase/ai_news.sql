@@ -1,0 +1,13 @@
+-- חדשות AI: מבנה הנתונים של סוכן החדשות (כבר הורץ בפרויקט, נשמר כאן לתיעוד)
+-- הטבלה public.ai_news: כתבה בכל שורה. קריאה פתוחה (רק is_ai), כתיבה רק דרך ai_news_ingest.
+-- הסוד של הסוכן שמור בכספת (vault) בשם ai_news_secret ולא בקוד.
+-- פונקציות: ai_news_allowed (בדיקת הרשאה), ai_news_known (אילו כתובות כבר שמורות), ai_news_ingest (הכנסה ומחיקת כתבות בנות 60 יום).
+-- תזמון: משימת pg_cron בשם ai-news-agent, בדקה 7 של כל שעה זוגית, שולחת בקשה ל-/api/news עם הסוד.
+--
+-- select cron.schedule('ai-news-agent', '7 */2 * * *', $$
+--   select net.http_post(
+--     url := 'https://second-brain-api-drab.vercel.app/api/news',
+--     headers := jsonb_build_object('Content-Type', 'application/json', 'x-news-secret',
+--       (select decrypted_secret from vault.decrypted_secrets where name = 'ai_news_secret')),
+--     body := '{}'::jsonb, timeout_milliseconds := 70000);
+-- $$);
