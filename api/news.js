@@ -180,7 +180,8 @@ const SYSTEM = `אתה עורך חדשות של אתר חדשות בינה מל�
 - summary_he: שני משפטים בעברית פשוטה שמסבירים מה קרה ולמה זה חשוב. אל תמציא פרטים שלא מופיעים בידיעה.
 - tags: תגית אחת עד שתיים מהרשימה המותרת.
 - is_israel: האם הידיעה קשורה לישראל או לחברה ישראלית.
-כתוב רק בעברית ובאנגלית, בלי אותיות בשפות אחרות.`;
+כתוב רק בעברית ובאנגלית, בלי אותיות בשפות אחרות.
+בראשי תיבות וקיצורים השתמש בגרשיים עבריים (״) ובגרש עברי (׳) ולא במירכאות רגילות. למשל: מנכ״ל, ג׳נסן, ארה״ב.`;
 
 const HEBREW = /[֐-׿]/;
 const FOREIGN = /[؀-ۿЀ-ӿ一-鿿]/;
@@ -260,8 +261,8 @@ export default async function handler(req, res) {
         source: it.source,
         source_lang: it.source_lang,
         title: it.title,
-        title_he: HEBREW.test(h.title_he || '') && !FOREIGN.test(h.title_he) ? h.title_he : null,
-        summary_he: HEBREW.test(h.summary_he || '') && !FOREIGN.test(h.summary_he) ? h.summary_he : null,
+        title_he: goodHebrew(h.title_he, 12) ? h.title_he.trim() : null,
+        summary_he: goodHebrew(h.summary_he, 30) ? h.summary_he.trim() : null,
         image_url: it.image_url?.startsWith('http') ? it.image_url : null,
         tags,
         is_israel: it.israel || !!h.is_israel,
