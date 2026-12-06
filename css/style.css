@@ -166,3 +166,5 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .send:disabled { opacity: .5; cursor: wait; }
 .send svg { transform: scaleX(-1); }
 @media (min-width: 900px) { .ask-bar { max-width: 720px; } }
+.chat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn.small { width: auto; min-height: 36px; margin: 0; padding: 0 14px; font-size: 14px; }

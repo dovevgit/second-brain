@@ -14,7 +14,10 @@
 </head>
 <body>
   <main class="page with-nav chat-page">
-    <h1>צ'אט עם הספרייה</h1>
+    <div class="chat-head">
+      <h1>צ'אט עם הספרייה</h1>
+      <button class="btn secondary small" id="new-chat" type="button" hidden>שיחה חדשה</button>
+    </div>
     <p class="meta">שואלים שאלה, ומקבלים תשובה רק מתוך החומרים ששמרת.</p>
 
     <div id="thread" class="thread" aria-live="polite">
@@ -61,6 +64,24 @@
         .join('');
     }
 
+    // השיחה נשמרת עד שסוגרים את האפליקציה, כדי שאפשר יהיה לפתוח מקור ולחזור
+    const STORE = 'chatThread';
+    const load = () => { try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch { return []; } };
+    const save = (t) => { try { sessionStorage.setItem(STORE, JSON.stringify(t.slice(-30))); } catch {} };
+    let turns = load();
+
+    function answerHtml(r) {
+      const sources = (r.sources || [])
+        .map((s) => `<a class="source" href="item.html?id=${encodeURIComponent(s.id)}">${ICONS.doc}<span>מקור: ${esc(s.title)}</span>${ICONS.back}</a>`)
+        .join('');
+      return formatAnswer(r.answer) + (sources ? `<div class="sources">${sources}</div>` : '');
+    }
+
+    function restore() {
+      turns.forEach((t) => { addBubble(esc(t.q), 'question'); addBubble(answerHtml(t), 'answer'); });
+      $('new-chat').hidden = !turns.length;
+    }
+
     async function ask(q) {
       addBubble(esc(q), 'question');
       const typing = addBubble('<span class="dots"><span></span><span></span><span></span></span>', 'answer typing');
@@ -69,10 +90,10 @@
         const r = await callApi('/api/ask', { mode: 'chat', q });
         typing.remove();
         if (!r.ok) return addBubble(`⚠ ${esc(r.error || 'משהו השתבש. נסה שוב.')}`, 'answer error');
-        const sources = (r.sources || [])
-          .map((s) => `<a class="source" href="item.html?id=${encodeURIComponent(s.id)}">${ICONS.doc}<span>מקור: ${esc(s.title)}</span>${ICONS.back}</a>`)
-          .join('');
-        addBubble(formatAnswer(r.answer) + (sources ? `<div class="sources">${sources}</div>` : ''), 'answer');
+        addBubble(answerHtml(r), 'answer');
+        turns.push({ q, answer: r.answer, sources: r.sources || [] });
+        save(turns);
+        $('new-chat').hidden = false;
       } catch {
         typing.remove();
         addBubble('⚠ אין חיבור לשרת. נסה שוב.', 'answer error');
@@ -86,6 +107,14 @@
       renderNav('chat');
       watchOnline($('offline'));
       $('send').innerHTML = SEND_ICON;
+      restore();
+      $('new-chat').addEventListener('click', () => {
+        turns = [];
+        save(turns);
+        [...$('thread').querySelectorAll('.bubble:not(.intro)')].forEach((b) => b.remove());
+        $('new-chat').hidden = true;
+        $('q').focus();
+      });
 
       const q = $('q');
       q.addEventListener('input', () => { q.style.height = 'auto'; q.style.height = `${Math.min(q.scrollHeight, 140)}px`; });
