@@ -38,6 +38,7 @@
     registerSW();
     const COLS = 'id, url, source, source_lang, title, title_he, summary_he, image_url, tags, is_israel, published_at, created_at';
     let rows = [];
+    const SHARE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
     let tag = '';
 
     const rtf = new Intl.RelativeTimeFormat('he', { numeric: 'auto' });
@@ -69,8 +70,10 @@
             ${n.summary_he ? `<p class="news-summary">${esc(n.summary_he)}</p>` : ''}
             <div class="news-actions">
               <button class="chip-btn save-btn" data-id="${esc(n.id)}">${ICONS.save}<span>שמירה למוח</span></button>
-              <a class="chip-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${ICONS.open}<span>לכתבה המלאה</span></a>
+              <button class="chip-btn share-btn" data-id="${esc(n.id)}" aria-haspopup="true" aria-expanded="false">${SHARE_ICON}<span>שיתוף</span></button>
+              <a class="chip-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${ICONS.open}<span>לכתבה</span></a>
             </div>
+            <div class="share-menu" hidden></div>
           </div>
         </article>`;
     }
@@ -117,6 +120,53 @@
       }
     }
 
+    // שיתוף: בטלפון נפתח חלון השיתוף של המכשיר (וואטסאפ, טלגרם, מייל ועוד).
+    // במחשב, או כשאין חלון כזה, נפתח תפריט עם אפשרויות שיתוף.
+    function shareText(n) {
+      const title = n.title_he || n.title;
+      return n.summary_he ? `${title}\n\n${n.summary_he}` : title;
+    }
+
+    async function share(btn) {
+      const n = rows.find((r) => r.id === btn.dataset.id);
+      if (!n) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: n.title_he || n.title, text: shareText(n), url: n.url });
+          return;
+        } catch (err) {
+          if (err?.name === 'AbortError') return; // המשתמש סגר את החלון
+        }
+      }
+      const menu = btn.closest('.news-body').querySelector('.share-menu');
+      const open = menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      const text = encodeURIComponent(`${shareText(n)}\n\n${n.url}`);
+      const u = encodeURIComponent(n.url);
+      const t = encodeURIComponent(n.title_he || n.title);
+      const links = [
+        ['וואטסאפ', `https://wa.me/?text=${text}`],
+        ['טלגרם', `https://t.me/share/url?url=${u}&text=${t}`],
+        ['פייסבוק', `https://www.facebook.com/sharer/sharer.php?u=${u}`],
+        ['לינקדאין', `https://www.linkedin.com/sharing/share-offsite/?url=${u}`],
+        ['X (טוויטר)', `https://twitter.com/intent/tweet?url=${u}&text=${t}`],
+        ['מייל', `mailto:?subject=${t}&body=${text}`],
+      ];
+      menu.innerHTML = links.map(([label, href]) => `<a class="chip-btn" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}</a>`).join('')
+        + `<button class="chip-btn share-copy" data-url="${esc(n.url)}">העתקת קישור</button>`;
+    }
+
+    async function copyLink(btn) {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.url);
+        btn.textContent = 'הקישור הועתק ✓';
+      } catch {
+        btn.textContent = '⚠ לא הצלחתי להעתיק';
+      }
+    }
+
     const user = await requireAuth();
     if (user) {
       renderNav('news');
@@ -130,6 +180,10 @@
       $('news').addEventListener('click', (e) => {
         const b = e.target.closest('.save-btn');
         if (b && !b.disabled) saveToBrain(b);
+        const sh = e.target.closest('.share-btn');
+        if (sh) share(sh);
+        const copy = e.target.closest('.share-copy');
+        if (copy) copyLink(copy);
       });
       $('refresh').addEventListener('click', async () => {
         const btn = $('refresh');

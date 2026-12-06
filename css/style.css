@@ -259,3 +259,7 @@ label.radio, label.btn { font-weight: 500; }
 .news-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 640px) { .news-grid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) { .news-page { max-width: 960px; } }
+.share-menu { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; background: var(--cream); }
+.share-menu .chip-btn { text-decoration: none; }
+.news-actions { gap: 6px; }
+.news-actions .chip-btn { padding: 6px 12px; }
