@@ -200,7 +200,7 @@ export async function fetchPage(url) {
 }
 
 // מפענח קודים של HTML, כולל קודים מספריים כמו &#x5d4; (אותיות בעברית)
-const decode = (s) => s
+export const decode = (s) => s
   .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')

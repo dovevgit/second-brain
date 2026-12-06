@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>חדשות AI | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header"><span></span><h1>חדשות AI</h1><span class="hdr-action"><button id="refresh" aria-label="חיפוש כתבות חדשות עכשיו">רענון</button></span></header>
+  <main class="page with-nav news-page">
+    <p id="updated" class="meta news-updated" role="status"></p>
+
+    <div class="filter-row news-filters" role="group" aria-label="סינון לפי נושא" id="filters">
+      <button class="chip-btn active" data-tag="">הכול</button>
+      <button class="chip-btn" data-tag="ישראל">🇮🇱 ישראל</button>
+      <button class="chip-btn" data-tag="מודלים">מודלים</button>
+      <button class="chip-btn" data-tag="כלים">כלים</button>
+      <button class="chip-btn" data-tag="סוכנים">סוכנים</button>
+      <button class="chip-btn" data-tag="עסקים וגיוסים">עסקים וגיוסים</button>
+      <button class="chip-btn" data-tag="מחקר">מחקר</button>
+      <button class="chip-btn" data-tag="רגולציה ובטיחות">רגולציה ובטיחות</button>
+    </div>
+
+    <div id="news" aria-live="polite"><p class="meta">טוען חדשות...</p></div>
+  </main>
+
+  <script type="module">
+    import { supabase, callApi } from './js/supabase.js';
+    import { $, esc, ICONS, requireAuth, renderNav, registerSW, startProcessing } from './js/common.js';
+
+    registerSW();
+    const COLS = 'id, url, source, title, title_he, summary_he, image_url, tags, is_israel, published_at, created_at';
+    let rows = [];
+    let tag = '';
+
+    const rtf = new Intl.RelativeTimeFormat('he', { numeric: 'auto' });
+    function ago(iso) {
+      const min = Math.round((Date.now() - new Date(iso)) / 60000);
+      if (min < 60) return rtf.format(-Math.max(min, 1), 'minute');
+      if (min < 60 * 24) return rtf.format(-Math.round(min / 60), 'hour');
+      return rtf.format(-Math.round(min / 1440), 'day');
+    }
+
+    // כשאין תמונה או שהיא לא נטענת, מציגים רקע צבעוני עם שם המקור
+    const fallback = (src) => `<span class="news-img placeholder"><span>${esc(src)}</span></span>`;
+    function image(n) {
+      if (!n.image_url) return fallback(n.source);
+      return `<img class="news-img" src="${esc(n.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-src-name="${esc(n.source)}">`;
+    }
+
+    function card(n, big = false) {
+      const title = n.title_he || n.title;
+      const orig = n.title_he && n.title_he !== n.title ? `<p class="news-orig" lang="en" dir="auto">${esc(n.title)}</p>` : '';
+      return `
+        <article class="news-card${big ? ' lead' : ''}">
+          <a href="${esc(n.url)}" target="_blank" rel="noopener" class="news-img-link" tabindex="-1" aria-hidden="true">${image(n)}</a>
+          <div class="news-body">
+            <p class="news-meta"><span class="news-source">${esc(n.source)}</span> · ${ago(n.published_at)}</p>
+            <h2 class="news-title"><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(title)}</a></h2>
+            ${orig}
+            ${n.summary_he ? `<p class="news-summary">${esc(n.summary_he)}</p>` : ''}
+            <div class="news-actions">
+              <button class="chip-btn save-btn" data-id="${esc(n.id)}">${ICONS.save}<span>שמירה למוח</span></button>
+              <a class="chip-btn" href="${esc(n.url)}" target="_blank" rel="noopener">${ICONS.open}<span>לכתבה המלאה</span></a>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function render() {
+      const list = tag ? rows.filter((n) => (n.tags || []).includes(tag)) : rows;
+      if (!list.length) {
+        $('news').innerHTML = `<p class="meta">${rows.length ? 'אין כרגע כתבות בנושא הזה.' : 'עוד אין כתבות. הסוכן מחפש כתבות חדשות כל שעתיים, ואפשר ללחוץ על "רענון" למעלה.'}</p>`;
+        return;
+      }
+      $('news').innerHTML = card(list[0], true) + `<div class="news-grid">${list.slice(1).map((n) => card(n)).join('')}</div>`;
+      document.querySelectorAll('img.news-img').forEach((img) => {
+        img.addEventListener('error', () => { img.outerHTML = fallback(img.dataset.srcName); }, { once: true });
+      });
+    }
+
+    async function load() {
+      const since = new Date(Date.now() - 7 * 86400000).toISOString();
+      const { data, error } = await supabase.from('ai_news').select(COLS)
+        .gte('published_at', since).order('published_at', { ascending: false }).limit(80);
+      if (error) return ($('news').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את החדשות. נסה לרענן את הדף.</p>');
+      rows = data;
+      const last = data.reduce((m, n) => (n.created_at > m ? n.created_at : m), '');
+      $('updated').textContent = last ? `עדכון אחרון של הסוכן: ${ago(last)}` : '';
+      render();
+    }
+
+    // שמירת כתבה לספרייה, ואז היא עוברת עיבוד כמו כל קישור
+    async function saveToBrain(btn) {
+      const n = rows.find((r) => r.id === btn.dataset.id);
+      if (!n) return;
+      btn.disabled = true;
+      const { data, error } = await supabase.from('library_items')
+        .insert({ kind: 'link', url: n.url, title: n.title_he || n.title, ai_state: 'pending' }).select('id').single();
+      if (error?.code === '23505') {
+        btn.querySelector('span').textContent = 'כבר שמור במוח';
+      } else if (error) {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '⚠ לא נשמר, נסה שוב';
+      } else {
+        startProcessing(data.id);
+        btn.classList.add('active');
+        btn.querySelector('span').textContent = 'נשמר ✓';
+      }
+    }
+
+    const user = await requireAuth();
+    if (user) {
+      renderNav('news');
+      $('filters').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        tag = b.dataset.tag;
+        document.querySelectorAll('#filters .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        render();
+      });
+      $('news').addEventListener('click', (e) => {
+        const b = e.target.closest('.save-btn');
+        if (b && !b.disabled) saveToBrain(b);
+      });
+      $('refresh').addEventListener('click', async () => {
+        const btn = $('refresh');
+        btn.disabled = true;
+        btn.textContent = 'מחפש...';
+        $('updated').textContent = 'הסוכן מחפש כתבות חדשות. זה לוקח עד דקה.';
+        const r = await callApi('/api/news').catch(() => null);
+        btn.disabled = false;
+        btn.textContent = 'רענון';
+        await load();
+        if (r?.ok) $('updated').textContent = r.added ? `נוספו ${r.added} כתבות חדשות` : 'אין כרגע כתבות חדשות. הכול מעודכן.';
+        else $('updated').textContent = '⚠ החיפוש לא הצליח הפעם. הסוכן ינסה שוב בעצמו.';
+      });
+      load();
+    }
+  </script>
+</body>
+</html>
