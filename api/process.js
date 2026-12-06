@@ -14,7 +14,7 @@ const SYSTEM = `אתה מסכם חומרי לימוד לספרייה אישית 
 כללים מחייבים:
 1. כתוב את התקציר רק ממה שמופיע בחומר בפועל. אל תוסיף ידע חיצוני ואל תנחש.
 2. אם אין לך גישה לתוכן עצמו, כתוב תקציר קצר של משפט אחד רק ממה שידוע, וסמן content_read כ-false. אל תמציא. גם דף התחברות, דף שגיאה, דף "לא נמצא" או הודעת עוגיות הם לא התוכן עצמו: במקרים האלה content_read הוא false.
-3. כתוב בעברית, גם כשהחומר באנגלית. מונחים טכניים ושמות של כלים השאר באנגלית.
+3. כתוב בעברית תקינה, גם כשהחומר באנגלית. מונחים טכניים ושמות של כלים השאר באנגלית. אל תשתמש באותיות של שפות אחרות, כמו ערבית או רוסית.
 התקציר: 3 עד 5 משפטים קצרים וברורים. התגיות: 3 עד 6 מילים או צירופים קצרים.
 הנושא: אחד, של 2 עד 4 מילים, שמתאר את התחום המרכזי של החומר. בחר נושא מהרשימה הקיימת רק אם הוא באמת מתאר את התחום המרכזי. אם אף נושא קיים לא מתאים באמת, צור נושא חדש וקצר. אל תכניס חומר לנושא כללי מדי רק כדי להשתמש בנושא קיים.`;
 
@@ -37,7 +37,7 @@ function validate(o) {
     title: str(o.title, 200),
     summary: str(o.summary, 2000),
     topic: str(o.topic, 60),
-    tags: Array.isArray(o.tags) ? [...new Set(o.tags.map((t) => str(t, 40)).filter(Boolean))].slice(0, 6) : [],
+    tags: Array.isArray(o.tags) ? [...new Set(o.tags.map((t) => str(t, 40).replace(/_/g, ' ')).filter(Boolean))].slice(0, 6) : [],
     content_read: o.content_read === true,
   };
   if (!out.summary || !out.topic || out.tags.length === 0) return null;
@@ -118,8 +118,9 @@ export default async function handler(req, res) {
     const topicsRows = await db(token, 'library_items?select=topic&topic=not.is.null&limit=500');
     const topics = [...new Set(topicsRows.map((r) => r.topic))].slice(0, 40);
 
-    // 3. הבקשה למודל
-    const raw = await gemini({
+    // 3. הבקשה למודל. אם בתשובה השתרבבו אותיות בערבית או ברוסית, מבקשים פעם נוספת
+    const FOREIGN = /[\u0600-\u06FF\u0400-\u04FF]/;
+    const ask = () => gemini({
       systemInstruction: { parts: [{ text: SYSTEM }] },
       contents: [{
         role: 'user',
@@ -136,6 +137,8 @@ export default async function handler(req, res) {
       },
     });
 
+    let raw = await ask();
+    if (FOREIGN.test(raw)) raw = await ask();
     let parsed = null;
     try { parsed = validate(JSON.parse(raw)); } catch { parsed = null; }
     if (!parsed) throw new Error(`bad model output: ${raw.slice(0, 200)}`);
