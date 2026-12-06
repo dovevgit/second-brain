@@ -42,6 +42,21 @@
     import { $, esc, requireAuth, renderNav, watchOnline, registerSW, startProcessing } from './js/common.js';
 
     registerSW();
+
+    // שיתוף מהטלפון: הקישור מגיע בכתובת הדף, בשדה url או בתוך הטקסט
+    function sharedUrl() {
+      const q = new URLSearchParams(location.search);
+      const candidates = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean);
+      for (const c of candidates) {
+        const m = c.match(/https?:\/\/[^\s"'<>]+/);
+        if (m) return m[0].replace(/[).,!?]+$/, '');
+      }
+      return '';
+    }
+    const fromShare = sharedUrl() || (() => { try { return localStorage.getItem('pendingShare') || ''; } catch { return ''; } })();
+    if (fromShare) { try { localStorage.setItem('pendingShare', fromShare); } catch {} }
+    if (location.search) history.replaceState(null, '', location.pathname);
+
     const user = await requireAuth();
 
     const MAX_BYTES = 50 * 1024 * 1024;
@@ -81,7 +96,12 @@
     // מנקה פרמטרים של פרסום ומעקב (utm, gclid ועוד), כדי שאותו דף לא יישמר פעמיים
     function cleanUrl(raw) {
       try {
-        const u = new URL(raw);
+        let u = new URL(raw);
+        // כל הצורות של קישור ל-YouTube הופכות לאותה צורה, כדי לזהות כפילויות
+        const yt = u.hostname.replace(/^(www|m)\./, '');
+        const shortId = yt === 'youtu.be' ? u.pathname.slice(1) : yt === 'youtube.com' && /^\/(shorts|live)\//.test(u.pathname) ? u.pathname.split('/')[2] : '';
+        if (shortId) u = new URL(`https://www.youtube.com/watch?v=${shortId}`);
+        else if (yt === 'youtube.com') u.hostname = 'www.youtube.com';
         [...u.searchParams.keys()].forEach((k) => {
           if (/^(utm_|hsa_|gad_|gclid|gbraid|wbraid|fbclid|igsh|mc_|si$|ref_src)/i.test(k)) u.searchParams.delete(k);
         });
@@ -170,6 +190,15 @@
         $('file-name').textContent = files.length === 1 ? `נבחר: ${files[0].name}` : files.length ? `נבחרו ${files.length} קבצים` : '';
         if (files.length) $('url').value = '';
       });
+
+      // אם הגענו משיתוף, שומרים מיד בלי לחכות ללחיצה
+      if (fromShare) {
+        try { localStorage.removeItem('pendingShare'); } catch {}
+        $('url').value = fromShare;
+        msg('שומר את הקישור ששיתפת...');
+        $('save-btn').disabled = true;
+        saveLink(fromShare).finally(() => { $('save-btn').disabled = false; });
+      }
 
       $('save-form').addEventListener('submit', async (e) => {
         e.preventDefault();

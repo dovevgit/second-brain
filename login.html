@@ -33,7 +33,12 @@
     registerSW();
     watchOnline($('offline'));
 
-    const goHome = () => location.replace('index.html');
+    // אם התחלנו משיתוף לפני הכניסה, חוזרים למסך השמירה כדי לשמור את הקישור
+    const goHome = () => {
+      let pending = '';
+      try { pending = localStorage.getItem('pendingShare') || ''; } catch {}
+      location.replace(pending ? 'save.html' : 'index.html');
+    };
 
     if (location.hash.includes('error=')) {
       history.replaceState(null, '', location.pathname);
