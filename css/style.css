@@ -263,3 +263,23 @@ label.radio, label.btn { font-weight: 500; }
 .share-menu .chip-btn { text-decoration: none; }
 .news-actions { gap: 6px; }
 .news-actions .chip-btn { padding: 6px 12px; }
+
+/* ---- סקילים ---- */
+.bottom-nav a { min-width: 48px; padding: 6px 4px; font-size: 13px; }
+.skill-card h2.skill-name { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.skill-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 6px; }
+.skill-top .badge { margin-top: 0; }
+.skill-card p { margin: 6px 0; }
+.skill-card details { margin-top: 8px; border-top: 1px solid var(--sand-light); padding-top: 8px; }
+.skill-card summary { cursor: pointer; font-weight: 600; color: var(--teal-dark); padding: 6px 0; }
+.skill-card .skill-h { font-size: 16px; font-weight: 700; margin: 14px 0 4px; }
+.pre { white-space: pre-line; }
+.skill-md { direction: ltr; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; background: var(--cream); border: 1px solid var(--sand); border-radius: 12px; padding: 12px; font-size: 13px; }
+.skill-card .row { flex-wrap: wrap; gap: 8px; }
+.skill-card .row .btn { margin-top: 4px; }
+.skill-actions { margin-top: 12px; }
+.mention { font-size: 15px; }
+.badge.kind-official { background: #DDF1E4; }
+.badge.kind-capability { background: #FBEFC9; }
+.badge.kind-custom { background: #DCE9F7; }
+.skill-mini { margin-bottom: 8px; }

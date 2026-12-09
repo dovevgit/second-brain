@@ -21,7 +21,8 @@
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, ICONS, kindIcon, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck } from './js/common.js';
+    import { $, esc, ICONS, kindIcon, itemType, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck } from './js/common.js';
+    import { kindBadge } from './js/skills.js';
     let polls = 0;
 
     const STATUSES = [{ id: 'to_read', label: 'לקרוא' }, { id: 'read', label: 'קראתי' }, { id: 'important', label: 'חשוב' }];
@@ -71,6 +72,7 @@
         ${summary}
         ${retry}
         ${tags.length ? `<h2>תגיות</h2><p class="chips">${tags.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</p>` : ''}
+        ${item.ai_state !== 'pending' ? '<h2>סקילים של Claude</h2><div id="skills"><p class="meta">טוען...</p></div>' : ''}
         ${item.ai_state !== 'pending' ? '<button class="btn secondary" id="edit">✎ עריכת כותרת, תקציר, תגיות ונושא</button>' : ''}
         <form id="edit-form" class="card" hidden>
           <label for="e-title">כותרת</label>
@@ -113,6 +115,7 @@
         </div>`;
 
       $('open').addEventListener('click', () => openSource(item));
+      if (item.ai_state !== 'pending') loadSkills(item);
       wireManage(item);
       if (canRetry) $('retry').addEventListener('click', async () => {
         $('retry').disabled = true;
@@ -126,6 +129,54 @@
       $('delete').addEventListener('click', () => { $('confirm').hidden = false; $('delete').hidden = true; $('confirm-no').focus(); });
       $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; $('delete').hidden = false; });
       $('confirm-yes').addEventListener('click', () => deleteItem(item));
+    }
+
+    // ---- סקילים שהוזכרו בפריט ----
+    let skillPolls = 0;
+    async function loadSkills(item, msg = '') {
+      const box = $('skills');
+      if (!box) return;
+      const { data, error } = await supabase
+        .from('skill_mentions')
+        .select('what_shown, skills(id, name, kind, check_state)')
+        .eq('item_id', item.id);
+      if (error) { box.innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הסקילים.</p>'; return; }
+      const list = (data || []).filter((m) => m.skills);
+      // קישור לסרטון ברשת חברתית שלא נקרא: הסקילים נאמרים בסרטון עצמו, שאין אליו גישה
+      const blocked = item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+      const hint = blocked
+        ? '<p class="meta">ℹ אין לי גישה לסרטון עצמו בקישור הזה, רק לכותרת. כדי לנתח את הסקילים שמוצגים בו, הורד את הסרטון ושמור אותו כקובץ במסך השמירה.</p>'
+        : '';
+      const rows = list.map((m) => `
+        <a class="card item-card skill-mini" href="skills.html#${m.skills.id}">
+          <span class="item-body">
+            <span class="item-title" dir="auto">${esc(m.skills.name)}</span>
+            ${m.skills.check_state === 'pending' ? '<span class="badge">⏳ בבדיקה...</span>' : kindBadge(m.skills.kind)}
+            ${m.what_shown && m.what_shown !== 'לא הודגם' ? `<span class="meta">מה הוצג: ${esc(m.what_shown)}</span>` : ''}
+          </span>
+        </a>`).join('');
+      box.innerHTML = `
+        ${list.length ? rows : '<p class="meta">לא נמצאו סקילים בפריט הזה.</p>'}
+        ${hint}
+        <button class="btn secondary" id="scan">${list.length ? 'חפש שוב סקילים בפריט' : 'חפש סקילים בפריט'}</button>
+        <p id="scan-msg" class="msg" role="status">${msg}</p>`;
+      $('scan').addEventListener('click', () => scanSkills(item));
+      if (list.some((m) => m.skills.check_state === 'pending') && skillPolls++ < 30) setTimeout(() => loadSkills(item), 6000);
+    }
+
+    async function scanSkills(item) {
+      $('scan').disabled = true;
+      $('scan-msg').className = 'msg';
+      $('scan-msg').textContent = 'מחפש סקילים... בסרטון זה יכול לקחת עד דקה.';
+      const r = await callApi('/api/skills', { mode: 'scan', id: item.id }).catch(() => ({ ok: false }));
+      skillPolls = 0;
+      if (!r.ok) {
+        await loadSkills(item);
+        $('scan-msg').className = 'msg error';
+        $('scan-msg').textContent = `⚠ ${r.error || 'החיפוש נכשל. נסה שוב.'}`;
+        return;
+      }
+      await loadSkills(item, r.skills ? `✓ נמצאו ${r.skills} סקילים. Claude בודקת אותם עכשיו.` : 'לא נמצאו סקילים בפריט.');
     }
 
     async function update(id, fields) {

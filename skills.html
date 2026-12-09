@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1F7479">
+  <title>סקילים | ספריית הידע שלי</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+<style id="no-tap-highlight">*{-webkit-tap-highlight-color:transparent!important}:focus:not(:focus-visible){outline:none!important}</style>
+</head>
+<body>
+  <header class="app-header"><span></span><h1>סקילים של Claude</h1><span></span></header>
+  <main class="page with-nav">
+    <p class="meta">סקילים שהוזכרו בסרטונים ובקישורים ששמרת: מה הם עושים, האם Claude מכירה אותם, ואיך הם יכולים לעזור לך.</p>
+
+    <div class="filter-row" role="group" aria-label="סינון לפי סוג" id="kind-filter">
+      <button class="chip-btn active" data-kind="">הכול</button>
+      <button class="chip-btn" data-kind="official">🟢 רשמי</button>
+      <button class="chip-btn" data-kind="capability">🟡 Claude כבר עושה</button>
+      <button class="chip-btn" data-kind="custom">🔵 אישי</button>
+      <button class="chip-btn" data-kind="unknown">❔ לא ברור</button>
+    </div>
+    <div class="filter-row" role="group" aria-label="סינון לפי מה שעשיתי" id="state-filter">
+      <button class="chip-btn active" data-state="open">חדשים</button>
+      <button class="chip-btn" data-state="installed">התקנתי</button>
+      <button class="chip-btn" data-state="not_relevant">לא רלוונטי</button>
+      <button class="chip-btn" data-state="">הכול</button>
+    </div>
+
+    <div id="list" aria-live="polite"><p class="meta">טוען...</p></div>
+  </main>
+
+  <script type="module">
+    import { supabase, callApi } from './js/supabase.js';
+    import { $, esc, requireAuth, renderNav, registerSW } from './js/common.js';
+    import { KIND, kindBadge, skillZip, slug } from './js/skills.js';
+
+    registerSW();
+    const user = await requireAuth();
+    let kind = '';
+    let state = 'open';
+    let rows = [];
+    let polls = 0;
+    const openIds = new Set(location.hash ? [location.hash.slice(1)] : []);
+
+    if (user) {
+      renderNav('skills');
+      document.querySelectorAll('#kind-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('#kind-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        kind = b.dataset.kind; draw();
+      }));
+      document.querySelectorAll('#state-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
+        document.querySelectorAll('#state-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        state = b.dataset.state; draw();
+      }));
+      // כשמגיעים לסקיל מסוים, מציגים אותו גם אם הוא מסומן כ"התקנתי"
+      if (openIds.size) { state = ''; document.querySelectorAll('#state-filter .chip-btn').forEach((x) => x.classList.toggle('active', x.dataset.state === '')); }
+      await load();
+    }
+
+    async function load() {
+      const { data, error } = await supabase
+        .from('skills')
+        .select('*, skill_mentions(what_shown, item_id, library_items(id, title, url))')
+        .order('created_at', { ascending: false });
+      if (error) { $('list').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הסקילים. נסה לרענן.</p>'; return; }
+      rows = data || [];
+      draw();
+      // סקילים שעוד בבדיקה: מרעננים כל כמה שניות
+      if (rows.some((r) => r.check_state === 'pending') && polls++ < 40) setTimeout(load, 6000);
+    }
+
+    function draw() {
+      const list = rows.filter((r) => (!kind || r.kind === kind)
+        && (state === '' || (state === 'open' ? r.my_state === 'new' : r.my_state === state)));
+      if (!rows.length) {
+        $('list').innerHTML = `<div class="card soft"><p>עוד אין סקילים.</p><p class="meta">כשתשמור סרטון שמדבר על סקילים של Claude, הם יופיעו כאן. בסרטון ששמרת קודם, פתח את הפריט ולחץ "חפש סקילים בסרטון".</p></div>`;
+        return;
+      }
+      if (!list.length) { $('list').innerHTML = '<p class="meta">אין סקילים בסינון הזה.</p>'; return; }
+      $('list').innerHTML = list.map(card).join('');
+      wire();
+      const target = location.hash && document.getElementById(location.hash.slice(1));
+      if (target) { target.scrollIntoView({ block: 'start' }); history.replaceState(null, '', location.pathname); }
+    }
+
+    function card(s) {
+      const mentions = (s.skill_mentions || []).filter((m) => m.library_items);
+      const pending = s.check_state === 'pending';
+      const failed = s.check_state === 'failed';
+      const section = (title, text) => (text ? `<h3 class="skill-h">${title}</h3><p class="pre">${esc(text)}</p>` : '');
+      return `
+      <article class="card skill-card" id="${s.id}">
+        <div class="skill-top">
+          <h2 class="skill-name" dir="auto">${esc(s.name)}</h2>
+          ${pending ? '<span class="badge">⏳ בבדיקה...</span>' : kindBadge(s.kind)}
+        </div>
+        ${s.what_it_does ? `<p><strong>מה נאמר בסרטון:</strong> ${esc(s.what_it_does)}</p>` : ''}
+        ${s.confidence === 'guess' && !pending ? '<p class="meta">ℹ רק השם הוזכר, ולכן ההסבר הוא ניחוש מושכל.</p>' : ''}
+        ${failed ? '<p class="msg error">⚠ הבדיקה נכשלה.</p>' : ''}
+        <details ${openIds.has(s.id) ? 'open' : ''}>
+          <summary>פרטים: מה זה, איך זה יעזור לי ואיך משיגים</summary>
+          ${pending ? '<p class="meta">Claude עוד בודקת את הסקיל. הפרטים יופיעו כאן בעוד כמה שניות.</p>' : ''}
+          ${section('מה הסקיל עושה', s.explanation)}
+          ${section('איך זה יעזור לי', s.how_it_helps)}
+          ${section('איך משיגים ומפעילים', s.how_to_get)}
+          ${s.source_url ? `<p><a href="${esc(s.source_url)}" target="_blank" rel="noopener">🔗 המקור של הסקיל</a></p>` : ''}
+          ${s.draft_skill_md ? `
+            <h3 class="skill-h">טיוטת סקיל שאפשר לבנות</h3>
+            <p class="meta">לפי מה שהוצג בסרטון. כדאי לקרוא ולעבור עליה לפני שמעלים ל-Claude.</p>
+            <pre class="skill-md" dir="ltr">${esc(s.draft_skill_md)}</pre>
+            <div class="row">
+              <button class="btn secondary small" data-act="copy" data-id="${s.id}">העתק</button>
+              <button class="btn secondary small" data-act="zip" data-id="${s.id}">הורד ZIP להעלאה ל-Claude</button>
+            </div>` : ''}
+          ${mentions.length ? `<h3 class="skill-h">הוזכר ב:</h3>${mentions.map((m) => `
+            <p class="mention"><a href="item.html?id=${encodeURIComponent(m.library_items.id)}">${esc(m.library_items.title || m.library_items.url || 'פריט')}</a>${m.what_shown && m.what_shown !== 'לא הודגם' ? `<br><span class="meta">מה הוצג: ${esc(m.what_shown)}</span>` : ''}</p>`).join('')}` : ''}
+        </details>
+        <div class="status-group skill-actions">
+          <button class="chip-btn ${s.my_state === 'installed' ? 'active' : ''}" data-act="state" data-v="installed" data-id="${s.id}">✓ התקנתי</button>
+          <button class="chip-btn ${s.my_state === 'not_relevant' ? 'active' : ''}" data-act="state" data-v="not_relevant" data-id="${s.id}">לא רלוונטי</button>
+          ${!pending ? `<button class="link-btn" data-act="recheck" data-id="${s.id}">בדוק שוב</button>` : ''}
+        </div>
+        <p class="msg" role="status" id="m-${s.id}"></p>
+      </article>`;
+    }
+
+    function wire() {
+      document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => act(b)));
+      document.querySelectorAll('details').forEach((d) => d.addEventListener('toggle', () => {
+        const id = d.closest('.skill-card').id;
+        if (d.open) openIds.add(id); else openIds.delete(id);
+      }));
+    }
+
+    async function act(b) {
+      const s = rows.find((r) => r.id === b.dataset.id);
+      const msg = $(`m-${s.id}`);
+      const say = (ok, text) => { msg.className = ok ? 'msg ok' : 'msg error'; msg.textContent = text; };
+      if (b.dataset.act === 'state') {
+        const v = s.my_state === b.dataset.v ? 'new' : b.dataset.v;
+        const { error } = await supabase.from('skills').update({ my_state: v }).eq('id', s.id);
+        if (error) return say(false, '⚠ לא הצלחתי לשמור. נסה שוב.');
+        s.my_state = v;
+        draw();
+      } else if (b.dataset.act === 'recheck') {
+        b.disabled = true;
+        say(true, 'בודק... זה יכול לקחת עד חצי דקה.');
+        s.check_state = 'pending';
+        const r = await callApi('/api/skills', { mode: 'check', skill_id: s.id }).catch(() => ({ ok: false }));
+        if (!r.ok) say(false, '⚠ הבדיקה נכשלה. נסה שוב בעוד רגע.');
+        openIds.add(s.id);
+        polls = 0;
+        load();
+      } else if (b.dataset.act === 'copy') {
+        try { await navigator.clipboard.writeText(s.draft_skill_md); say(true, '✓ הועתק'); } catch { say(false, '⚠ לא הצלחתי להעתיק'); }
+      } else if (b.dataset.act === 'zip') {
+        const blob = skillZip(s.name, s.draft_skill_md);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${slug(s.name)}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        say(true, '✓ הקובץ ירד. ב-claude.ai: הגדרות (Settings) ← Capabilities ← Skills ← העלאה.');
+      }
+    }
+  </script>
+</body>
+</html>

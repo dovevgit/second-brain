@@ -31,6 +31,7 @@ export const ICONS = {
   robot: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6M2 13h3M19 13h3"/></svg>',
   book: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/></svg>',
   news: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v9a2 2 0 0 1-2 2"/><path d="M7 9h7M7 12h7M7 15h4"/></svg>',
+  puzzle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v4h-4v-2a2 2 0 0 0-4 0v2H6v-4h2a2 2 0 0 0 0-4H6V6h4z"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/></svg>',
 };
 
@@ -93,6 +94,7 @@ export function renderNav(active) {
     { id: 'topics', href: 'topics.html', label: 'נושאים', icon: ICONS.folder },
     { id: 'chat', href: 'chat.html', label: "צ'אט", icon: ICONS.chat },
     { id: 'news', href: 'news.html', label: 'חדשות', icon: ICONS.news },
+    { id: 'skills', href: 'skills.html', label: 'סקילים', icon: ICONS.puzzle },
   ];
   const nav = document.createElement('nav');
   nav.className = 'bottom-nav';
