@@ -75,3 +75,13 @@ create policy skill_mentions_update on public.skill_mentions
 drop policy if exists skill_mentions_delete on public.skill_mentions;
 create policy skill_mentions_delete on public.skill_mentions
   for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- בדיקת אבטחה לפני התקנה
+alter table public.skills
+  add column if not exists vet_state text not null default 'none' check (vet_state in ('none', 'pending', 'done', 'failed')),
+  add column if not exists vet_verdict text check (vet_verdict is null or vet_verdict in ('safe', 'caution', 'danger')),
+  add column if not exists vet_worth smallint check (vet_worth is null or vet_worth between 1 and 5),
+  add column if not exists vet_report jsonb not null default '{}'::jsonb,
+  add column if not exists vet_files jsonb,
+  add column if not exists vetted_at timestamptz;
+comment on column public.skills.vet_files is 'העותק המדויק של קבצי הסקיל שנבדקו, כדי שההורדה תכיל רק מה שנבדק';

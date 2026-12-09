@@ -36,36 +36,58 @@ const crc32 = (bytes) => {
   return (c ^ 0xFFFFFFFF) >>> 0;
 };
 
-export function skillZip(name, md) {
-  const folder = slug(name, md);
+// ZIP של תיקייה: files = [{ path, bytes }], כל קובץ בתוך התיקייה folder
+export function zipFolder(folder, files) {
   const enc = new TextEncoder();
-  const path = enc.encode(`${folder}/SKILL.md`);
-  const data = enc.encode(md);
-  const crc = crc32(data);
-  const local = new DataView(new ArrayBuffer(30));
-  local.setUint32(0, 0x04034b50, true);
-  local.setUint16(4, 20, true);
-  local.setUint16(6, 0x0800, true); // שמות ב-UTF-8
-  local.setUint32(14, crc, true);
-  local.setUint32(18, data.length, true);
-  local.setUint32(22, data.length, true);
-  local.setUint16(26, path.length, true);
-  const central = new DataView(new ArrayBuffer(46));
-  central.setUint32(0, 0x02014b50, true);
-  central.setUint16(4, 20, true);
-  central.setUint16(6, 20, true);
-  central.setUint16(8, 0x0800, true);
-  central.setUint32(16, crc, true);
-  central.setUint32(20, data.length, true);
-  central.setUint32(24, data.length, true);
-  central.setUint16(28, path.length, true);
-  const localSize = 30 + path.length + data.length;
-  const centralSize = 46 + path.length;
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const f of files) {
+    const path = enc.encode(`${folder}/${f.path}`);
+    const data = f.bytes;
+    const crc = crc32(data);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true); // שמות ב-UTF-8
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, path.length, true);
+    parts.push(local, path, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true);
+    c.setUint16(4, 20, true);
+    c.setUint16(6, 20, true);
+    c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true);
+    c.setUint32(24, data.length, true);
+    c.setUint16(28, path.length, true);
+    c.setUint32(42, offset, true);
+    central.push(c, path);
+    offset += 30 + path.length + data.length;
+  }
+  const centralSize = central.reduce((n, p) => n + p.byteLength, 0);
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, 1, true);
-  end.setUint16(10, 1, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
   end.setUint32(12, centralSize, true);
-  end.setUint32(16, localSize, true);
-  return new Blob([local, path, data, central, path, end], { type: 'application/zip' });
+  end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
+
+export function skillZip(name, md) {
+  return zipFolder(slug(name, md), [{ path: 'SKILL.md', bytes: new TextEncoder().encode(md) }]);
+}
+
+export const b64ToBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+
+export const INSTALL_STEPS = 'ב-claude.ai (במחשב): Customize ← Skills ← כפתור + ← Create skill ← Upload a skill ← בחר את קובץ ה-ZIP.';
+
+export const VERDICT = {
+  safe: { icon: '🟢', label: 'נראה בטוח', cls: 'ok' },
+  caution: { icon: '🟡', label: 'דורש תשומת לב', cls: 'warn' },
+  danger: { icon: '🔴', label: 'חשוד, לא להתקין', cls: 'bad' },
+};

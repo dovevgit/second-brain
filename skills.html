@@ -38,7 +38,7 @@
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
     import { $, esc, requireAuth, renderNav, registerSW } from './js/common.js';
-    import { KIND, kindBadge, skillZip, slug } from './js/skills.js';
+    import { KIND, kindBadge, skillZip, slug, zipFolder, b64ToBytes, INSTALL_STEPS, VERDICT } from './js/skills.js';
 
     registerSW();
     const user = await requireAuth();
@@ -66,13 +66,13 @@
     async function load() {
       const { data, error } = await supabase
         .from('skills')
-        .select('*, skill_mentions(what_shown, item_id, library_items(id, title, url))')
+        .select('id, name, kind, what_it_does, explanation, how_it_helps, how_to_get, source_url, draft_skill_md, confidence, check_state, my_state, created_at, vet_state, vet_verdict, vet_worth, vet_report, vetted_at, skill_mentions(what_shown, item_id, library_items(id, title, url))')
         .order('created_at', { ascending: false });
       if (error) { $('list').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הסקילים. נסה לרענן.</p>'; return; }
       rows = data || [];
       draw();
       // סקילים שעוד בבדיקה: מרעננים כל כמה שניות
-      if (rows.some((r) => r.check_state === 'pending') && polls++ < 40) setTimeout(load, 6000);
+      if (rows.some((r) => r.check_state === 'pending' || r.vet_state === 'pending') && polls++ < 40) setTimeout(load, 6000);
     }
 
     function draw() {
@@ -118,6 +118,7 @@
               <button class="btn secondary small" data-act="copy" data-id="${s.id}">העתק</button>
               <button class="btn secondary small" data-act="zip" data-id="${s.id}">הורד ZIP להעלאה ל-Claude</button>
             </div>` : ''}
+          ${vetBlock(s)}
           ${mentions.length ? `<h3 class="skill-h">הוזכר ב:</h3>${mentions.map((m) => `
             <p class="mention"><a href="item.html?id=${encodeURIComponent(m.library_items.id)}">${esc(m.library_items.title || m.library_items.url || 'פריט')}</a>${m.what_shown && m.what_shown !== 'לא הודגם' ? `<br><span class="meta">מה הוצג: ${esc(m.what_shown)}</span>` : ''}</p>`).join('')}` : ''}
         </details>
@@ -128,6 +129,84 @@
         </div>
         <p class="msg" role="status" id="m-${s.id}"></p>
       </article>`;
+    }
+
+    // ---- בדיקת אבטחה והכנה להתקנה ----
+    function vetBlock(s) {
+      const head = '<h3 class="skill-h">🛡 בדיקת אבטחה והתקנה</h3>';
+      if (s.check_state === 'pending') return '';
+      if (s.kind === 'official') return `${head}<p class="meta">זה סקיל רשמי של Anthropic, אז אין צורך להוריד אותו. מפעילים אותו ב-claude.ai: Customize ← Skills.</p>`;
+      if (s.kind === 'capability') return `${head}<p class="meta">אין צורך להתקין: Claude כבר עושה את זה. פשוט תבקש ממנה.</p>`;
+      if (s.vet_state === 'pending') return `${head}<p class="meta">⏳ בודק את הקוד... זה יכול לקחת עד דקה.</p>`;
+      const form = (label) => `
+        <label for="u-${s.id}" class="small-label">קישור לסקיל ב-GitHub</label>
+        <input id="u-${s.id}" type="url" dir="ltr" placeholder="https://github.com/..." value="${esc(s.source_url || '')}">
+        <button class="btn ${label ? 'secondary' : ''}" data-act="vet" data-id="${s.id}">${label || '🛡 בדוק אבטחה והכן להתקנה'}</button>`;
+      if (s.vet_state !== 'done' || !s.vet_report?.packages) {
+        return `${head}<p class="meta">לפני התקנה, האפליקציה מורידה את כל הקבצים של הסקיל, בודקת שאין בהם קוד מסוכן או הוראות נסתרות, ובודקת אם הוא שווה לך.</p>
+          ${s.vet_state === 'failed' ? '<p class="msg error">⚠ הבדיקה הקודמת נכשלה.</p>' : ''}${form()}`;
+      }
+      const r = s.vet_report;
+      const v = VERDICT[s.vet_verdict] || VERDICT.caution;
+      const worth = s.vet_worth || 0;
+      const recommend = s.vet_verdict === 'safe' && worth >= 3
+        ? '✓ מומלץ להתקין'
+        : s.vet_verdict === 'danger' ? 'לא להתקין' : worth < 3 ? 'כנראה לא שווה להתקין' : 'אפשר להתקין אחרי שתקרא את הממצאים';
+      const pkgs = r.packages.map((p, i) => pkgBlock(s, p, i, r.packages.length > 1)).join('');
+      return `${head}
+        <div class="vet-banner ${v.cls}">
+          <strong>${v.icon} ${v.label}</strong>
+          <span>כדאיות: ${'★'.repeat(worth)}${'☆'.repeat(5 - worth)} (${worth}/5)</span>
+          <span class="vet-rec">${recommend}</span>
+        </div>
+        <p class="meta">נבדק: ${esc(r.repo)}${r.path ? `/${esc(r.path)}` : ''}${r.commit ? `, גרסה <a href="${esc(r.commit_url)}" target="_blank" rel="noopener" dir="ltr">${esc(r.commit.slice(0, 7))}</a>` : ''}. ההורדה כוללת בדיוק את הגרסה הזו.</p>
+        ${r.packages.length > 1 ? `<p class="meta">במאגר יש ${r.packages.length} סקילים. כל אחד נבדק בנפרד ומותקן בנפרד.</p>` : ''}
+        ${pkgs}
+        <details class="vet-again"><summary>בדיקה מחדש או קישור אחר</summary>${form('בדוק שוב')}</details>`;
+    }
+
+    function pkgBlock(s, p, i, many) {
+      const v = VERDICT[p.verdict] || VERDICT.caution;
+      const ai = p.ai || {};
+      const findings = (p.findings || []).map((f) => `<li class="${f.level}">${f.level === 'danger' ? '🔴' : '🟡'} <span dir="ltr">${esc(f.file)}</span>: ${esc(f.text)}</li>`).join('');
+      const scripts = (ai.scripts || []).map((x) => `<li><span dir="ltr">${esc(x.file)}</span>: ${esc(x.does)}</li>`).join('');
+      const concerns = (ai.concerns || []).map((c) => `<li>${esc(c)}</li>`).join('');
+      let action = '';
+      if (p.verdict === 'danger') action = '<p class="msg error">🔴 לא מאפשר הורדה: נמצאו סימנים מסוכנים.</p>';
+      else if (!p.can_package) action = `<p class="meta">הסקיל גדול מדי (${Math.round(p.size / 1024)}KB) להורדה דרך האפליקציה. אם תחליט להתקין, הורד אותו מהמקור.</p>`;
+      else action = `
+        ${p.verdict === 'caution' ? `<label class="check"><input type="checkbox" id="ok-${s.id}-${i}"> קראתי את הממצאים ואני רוצה להתקין בכל זאת</label>` : ''}
+        <button class="btn" data-act="pkg" data-id="${s.id}" data-i="${i}">⬇ הורד ZIP להתקנה${many ? `: ${esc(p.name)}` : ''}</button>`;
+      return `
+        <div class="vet-pkg">
+          ${many ? `<p><strong dir="auto">${esc(p.name)}</strong> ${v.icon} ${v.label} · כדאיות ${ai.worth || '?'}/5</p>` : ''}
+          ${ai.summary ? `<p class="pre">${esc(ai.summary)}</p>` : ''}
+          ${ai.worth_reason ? `<p><strong>האם שווה לך:</strong> ${esc(ai.worth_reason)}</p>` : ''}
+          ${concerns ? `<p><strong>חששות:</strong></p><ul>${concerns}</ul>` : ''}
+          ${scripts ? `<details><summary>מה הסקריפטים עושים (${(ai.scripts || []).length})</summary><ul>${scripts}</ul></details>` : (p.scripts || []).length ? '' : '<p class="meta">אין בסקיל סקריפטים, רק הוראות.</p>'}
+          ${findings ? `<details><summary>ממצאי הבדיקה האוטומטית (${(p.findings || []).length})</summary><ul class="findings">${findings}</ul></details>` : '<p class="meta">הבדיקה האוטומטית לא מצאה סימנים חשודים.</p>'}
+          ${action}
+          <p class="msg" role="status" id="pm-${s.id}-${i}"></p>
+        </div>`;
+    }
+
+    async function downloadPkg(s, i) {
+      const msg = $(`pm-${s.id}-${i}`);
+      const p = s.vet_report.packages[i];
+      if (p.verdict === 'caution' && !$(`ok-${s.id}-${i}`)?.checked) {
+        msg.className = 'msg error'; msg.textContent = '⚠ סמן קודם שקראת את הממצאים.'; return;
+      }
+      const { data, error } = await supabase.from('skills').select('vet_files').eq('id', s.id).maybeSingle();
+      const stored = data?.vet_files?.packages?.[i];
+      if (error || !stored) { msg.className = 'msg error'; msg.textContent = '⚠ לא מצאתי את הקבצים שנבדקו. בדוק שוב.'; return; }
+      const blob = zipFolder(stored.folder, stored.files.map((f) => ({ path: f.path, bytes: b64ToBytes(f.b64) })));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${stored.folder}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      msg.className = 'msg ok';
+      msg.textContent = `✓ הקובץ ירד. ${INSTALL_STEPS} אחרי ההתקנה, סמן כאן "התקנתי".`;
     }
 
     function wire() {
@@ -157,6 +236,17 @@
         openIds.add(s.id);
         polls = 0;
         load();
+      } else if (b.dataset.act === 'vet') {
+        const url = $(`u-${s.id}`)?.value.trim() || '';
+        b.disabled = true;
+        say(true, 'בודק את הקוד... זה יכול לקחת עד דקה.');
+        openIds.add(s.id);
+        const r = await callApi('/api/skills', { mode: 'vet', skill_id: s.id, url }).catch(() => ({ ok: false }));
+        if (!r.ok) { b.disabled = false; polls = 0; await load(); return $(`m-${s.id}`) && ($(`m-${s.id}`).className = 'msg error', $(`m-${s.id}`).textContent = `⚠ ${r.error || 'הבדיקה נכשלה. נסה שוב.'}`); }
+        polls = 0;
+        await load();
+      } else if (b.dataset.act === 'pkg') {
+        await downloadPkg(s, Number(b.dataset.i));
       } else if (b.dataset.act === 'copy') {
         try { await navigator.clipboard.writeText(s.draft_skill_md); say(true, '✓ הועתק'); } catch { say(false, '⚠ לא הצלחתי להעתיק'); }
       } else if (b.dataset.act === 'zip') {
@@ -166,7 +256,7 @@
         a.download = `${slug(s.name)}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        say(true, '✓ הקובץ ירד. ב-claude.ai: הגדרות (Settings) ← Capabilities ← Skills ← העלאה.');
+        say(true, `✓ הקובץ ירד. ${INSTALL_STEPS}`);
       }
     }
   </script>

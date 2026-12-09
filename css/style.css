@@ -283,3 +283,17 @@ label.radio, label.btn { font-weight: 500; }
 .badge.kind-capability { background: #FBEFC9; }
 .badge.kind-custom { background: #DCE9F7; }
 .skill-mini { margin-bottom: 8px; }
+
+/* ---- בדיקת אבטחה ---- */
+.vet-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; border-radius: 12px; margin: 6px 0; }
+.vet-banner.ok { background: #DDF1E4; }
+.vet-banner.warn { background: #FBEFC9; }
+.vet-banner.bad { background: #FBE0E0; }
+.vet-rec { font-weight: 700; }
+.vet-pkg { border: 1px solid var(--sand-light); border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.vet-pkg ul { margin: 4px 0; padding-inline-start: 20px; }
+.findings li.danger { color: var(--error); }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 15px; }
+.check input { width: 18px; height: 18px; margin-top: 3px; flex-shrink: 0; }
+.small-label { font-size: 14px; margin-top: 8px; }
+.vet-again { margin-top: 8px; }

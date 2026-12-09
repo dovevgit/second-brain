@@ -88,7 +88,7 @@ export async function saveSkills(token, itemId, skills) {
 
 // ---------- הבדיקה ----------
 
-const USER_CONTEXT = process.env.SKILLS_USER_CONTEXT
+export const USER_CONTEXT = process.env.SKILLS_USER_CONTEXT
   || 'המשתמש לומד להיות מיישם AI בארגונים, בונה אפליקציות ואתרים בעזרת Claude (עם Vercel, Supabase ו-GitHub) בלי ניסיון בתכנות, ועובד גם בהפקת וידאו ותוכן. הוא משתמש ב-claude.ai, באפליקציה בטלפון וב-Claude Code.';
 
 const CHECK_SYSTEM = `אתה בודק סקילים של Claude (Claude Skills / Agent Skills) בשביל משתמש שראה אותם בסרטון.
@@ -107,7 +107,7 @@ const CHECK_SYSTEM = `אתה בודק סקילים של Claude (Claude Skills / 
 2. אל תמציא. source_url רק אם מצאת את הדף בחיפוש, אחרת מחרוזת ריקה. אם רק השם הוזכר בסרטון ולא מצאת מקור, אמור את זה במפורש.
 3. explanation: 3 עד 6 משפטים: מה הסקיל עושה בפועל, והאם Claude מכירה אותו.
 4. how_it_helps: 2 עד 4 משפטים על התועלת הממשית למשתמש הזה, לפי מה שהוא עושה. אם הסקיל לא רלוונטי לו, אמור את זה.
-5. how_to_get: צעדים קצרים איך להשיג ולהפעיל: ב-claude.ai (העלאת סקיל בהגדרות, תחת Capabilities / Skills), או ב-Claude Code (תיקייה ‎~/.claude/skills או דרך Plugin). אם הסקיל כולל סקריפטים שמריצים קוד, הוסף אזהרה לבדוק אותם לפני התקנה.
+5. how_to_get: צעדים קצרים איך להשיג ולהפעיל: ב-claude.ai (Customize ← Skills ← + ← Create skill ← Upload a skill, עם קובץ ZIP), או ב-Claude Code (תיקייה ‎~/.claude/skills או דרך Plugin). אם הסקיל כולל סקריפטים שמריצים קוד, הוסף אזהרה לבדוק אותם לפני התקנה.
 6. draft_skill_md: רק ל-custom שלא נמצא לו מקור, או ל-unknown שיש עליו מספיק פרטים מהסרטון: טיוטת SKILL.md מלאה באנגלית, שמתחילה ב-frontmatter עם name ו-description, ואחריה הוראות ברורות לפי מה שהוצג בסרטון. אחרת, מחרוזת ריקה.
 7. confidence: clear אם מצאת מקור או שהסרטון הסביר היטב, guess אם ההסבר הוא ניחוש מושכל.`;
 
