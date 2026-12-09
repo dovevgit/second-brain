@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/process.js": { "maxDuration": 60 },
+    "api/process.js": { "maxDuration": 300 },
+    "api/skills.js": { "maxDuration": 300 },
     "api/news.js": { "maxDuration": 60 }
   }
 }

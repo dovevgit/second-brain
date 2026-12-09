@@ -205,3 +205,43 @@ export const decode = (s) => s
   .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
   .replace(/&amp;/g, '&');
+
+// קריאת התוכן של פריט, כדי לשלוח אותו ל-Gemini
+const INLINE_LIMIT = 14 * 1024 * 1024; // מעל זה שולחים דרך שירות הקבצים של Gemini
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+export async function readItem(token, item) {
+  const parts = [];
+  let pageText = '';
+  let pageTitle = '';
+  let source = '';
+  if (item.kind === 'youtube') {
+    parts.push({ fileData: { fileUri: item.url } });
+    source = `סרטון YouTube: ${item.url}`;
+  } else if (item.kind === 'link') {
+    const page = await fetchPage(item.url);
+    pageText = page.text;
+    pageTitle = page.title;
+    source = `קישור: ${item.url}\nכותרת הדף: ${page.title || 'לא ידועה'}`;
+    parts.push({ text: pageText ? `תוכן הדף:\n${pageText}` : '(לא הצלחתי לקרוא את תוכן הדף)' });
+  } else {
+    const buf = await downloadFile(token, item.file_path);
+    const type = item.file_type || 'application/octet-stream';
+    source = `קובץ שהועלה: ${item.title || ''} (${type})`;
+    if (type === DOCX) {
+      pageText = docxText(buf).slice(0, 30000);
+      parts.push({ text: pageText ? `תוכן המסמך:\n${pageText}` : '(לא הצלחתי לקרוא את המסמך)' });
+    } else if (type === PPTX) {
+      pageText = pptxText(buf).slice(0, 30000);
+      parts.push({ text: pageText ? `תוכן המצגת (הטקסט של השקפים והערות הדובר):\n${pageText}` : '(לא הצלחתי לקרוא את המצגת)' });
+    } else if (type === 'application/msword') {
+      parts.push({ text: '(מסמך Word בפורמט ישן, שאי אפשר לקרוא את התוכן שלו)' });
+    } else if (type.startsWith('video/') || buf.length > INLINE_LIMIT) {
+      parts.push(await uploadToGemini(buf, type, item.title || 'file'));
+    } else {
+      parts.push({ inlineData: { mimeType: type, data: buf.toString('base64') } });
+    }
+  }
+  return { parts, pageText, pageTitle, source };
+}

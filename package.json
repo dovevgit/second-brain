@@ -1,5 +1,8 @@
 {
   "name": "second-brain",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@vercel/functions": "^3.12.2"
+  }
 }
