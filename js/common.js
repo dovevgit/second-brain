@@ -38,7 +38,7 @@ export const ICONS = {
 export const KIND_ICON = { link: ICONS.link, youtube: ICONS.play, file: ICONS.doc };
 
 // סוג הפריט לתצוגה ולסינון: סרטון, מסמך, תמונה או קישור
-const VIDEO_LINK = /(instagram\.com\/(reel|reels|tv|p)\/|tiktok\.com\/|vimeo\.com\/\d|facebook\.com\/(watch|reel|.+\/videos\/)|fb\.watch\/)/i;
+const VIDEO_LINK = /(instagram\.com\/(reel|reels|tv|p|share)\/|tiktok\.com\/|vimeo\.com\/\d|facebook\.com\/(watch|reel|share\/r|.+\/videos\/)|fb\.watch\/)/i;
 export function itemType(item) {
   const ft = item.file_type || '';
   if (item.kind === 'youtube' || ft.startsWith('video/') || (item.kind === 'link' && VIDEO_LINK.test(item.url || ''))) return 'video';

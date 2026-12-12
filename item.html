@@ -55,7 +55,7 @@
 
       const tags = Array.isArray(item.tags) ? item.tags : [];
       // פוסט ברשת חברתית שסוכם רק חלקית: אפשר לסכם מחדש מהטקסט של הפוסט
-      const socialPartial = item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+      const socialPartial = item.ai_state === 'partial' && item.kind === 'link' && /^https?:\/\/([^/]+\.)?(instagram\.com|tiktok\.com|facebook\.com|fb\.watch)\//i.test(item.url || '');
       const canRetry = item.ai_state === 'failed' || isStuck(item) || socialPartial;
       const summary = item.ai_state === 'failed'
           ? '<p class="msg error">⚠ לא הצלחתי לסכם את הפריט.</p>'
