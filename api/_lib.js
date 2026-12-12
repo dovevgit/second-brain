@@ -222,14 +222,21 @@ export function socialPlatform(url) {
 
 // מתוך "שם באינסטגרם: "הטקסט"" או "120 לייקים - שם בתאריך: "הטקסט"" מוציאים את השם ואת הטקסט
 export function parseCaption(title, desc) {
+  // אינסטגרם מוסיף סימני כיוון נסתרים (RTL/LTR marks) סביב השם והטקסט
+  const clean = (s) => (s || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  title = clean(title);
+  desc = clean(desc);
   const grab = (s) => {
     const m = (s || '').match(/^([\s\S]*?):\s*["“]([\s\S]+)["”]\s*\.?\s*$/);
     return m ? { head: m[1].trim(), text: m[2].trim() } : null;
   };
   const a = grab(desc);
   const b = grab(title);
-  const text = [a?.text, b?.text].filter(Boolean).sort((x, y) => y.length - x.length)[0] || '';
-  const author = (b?.head || '').replace(/\s*(on Instagram|באינסטגרם|on TikTok|בטיקטוק|on Facebook|בפייסבוק)\s*$/i, '').trim();
+  // אם המבנה לא זוהה, לוקחים את התיאור או הכותרת כמו שהם, כדי שלא יישאר טקסט ריק
+  const text = [a?.text, b?.text].filter(Boolean).sort((x, y) => y.length - x.length)[0]
+    || (desc.length > 20 ? desc : '') || (title.length > 20 ? title : '');
+  const fromDesc = (a?.head || '').match(/-\s*([^\s]+)\s+(?:ב-|on\s)/)?.[1] || '';
+  const author = (b?.head || title.match(/^(.+?)\s+(?:on Instagram|באינסטגרם|on TikTok|בטיקטוק)\b/i)?.[1] || fromDesc).replace(/\s*(on Instagram|באינסטגרם|on TikTok|בטיקטוק|on Facebook|בפייסבוק)\s*$/i, '').trim();
   return { author: author.slice(0, 80), caption: text.slice(0, 5000) };
 }
 
