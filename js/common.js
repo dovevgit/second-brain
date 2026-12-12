@@ -155,3 +155,7 @@ export function watchOnline(el) {
 export function registerSW() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// חזרה אחורה (חץ החזרה או כפתור החזרה של הטלפון) מחזירה דף שמור בזיכרון עם נתונים ישנים.
+// במקרה כזה טוענים את הדף מחדש, כדי שהרשימה תציג את הכותרות והתקצירים העדכניים.
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
