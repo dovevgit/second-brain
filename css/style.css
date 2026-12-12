@@ -210,6 +210,9 @@ body {
   box-shadow: 0 2px 6px rgba(80,60,30,.08);
 }
 .app-header h1 { grid-column: 2; margin: 0; text-align: center; font-size: 22px; overflow-wrap: anywhere; }
+/* כותרת ארוכה לא תתפוס את כל המסך: בפס העליון רק 2 שורות, והכותרת המלאה מופיעה בתוך הדף */
+.app-header h1 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.full-title { font-size: 18px; font-weight: 600; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .app-header > :last-child:not(h1) { grid-column: 3; justify-self: end; }
 .app-header a, .app-header .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--text); background: transparent; border: 0; text-decoration: none; cursor: pointer; }
 .app-header a svg { width: 26px; height: 26px; }

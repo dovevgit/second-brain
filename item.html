@@ -68,7 +68,9 @@
           : '';
       const retry = canRetry ? `<button class="btn secondary" id="retry">${socialPartial ? 'סכם מחדש' : 'נסה שוב'}</button><p id="retry-msg" class="msg" role="status"></p>` : '';
 
+      const fullTitle = item.title || item.url || '';
       $('content').innerHTML = `
+        ${fullTitle.length > 60 ? `<p class="full-title" dir="auto">${esc(fullTitle)}</p>` : ''}
         <p class="meta">${kindIcon(item)} תאריך שמירה: ${formatDate(item.created_at)}</p>
         ${item.topic ? `<p><span class="chip">נושא: ${esc(item.topic)}</span></p>` : ''}
         ${aiBadge(item)}
