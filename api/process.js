@@ -83,7 +83,7 @@ export default async function handler(req, res) {
     await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: { ai_state: 'pending' } });
 
     // 1. מה שולחים למודל
-    const { parts, pageText, pageTitle, source } = await readItem(token, item);
+    const { parts, pageText, pageTitle, source, social } = await readItem(token, item);
 
     // 2. נושאים קיימים, כדי שהנושאים יהיו עקביים
     const topicsRows = await db(token, 'library_items?select=topic&topic=not.is.null&limit=500');
@@ -133,14 +133,14 @@ export default async function handler(req, res) {
       console.error('embedding failed', e.message);
     }
 
-    // 5. שמירה
+    // 5. שמירה. פוסט ברשת חברתית סוכם רק מהטקסט, בלי לצפות בסרטון, ולכן נשאר 'partial'
     const update = {
       title,
       summary: parsed.summary,
       tags: parsed.tags,
       topic: parsed.topic,
       content_text: contentText,
-      ai_state: parsed.content_read ? 'done' : 'partial',
+      ai_state: parsed.content_read && !social ? 'done' : 'partial',
       ...(embedding ? { embedding } : {}),
     };
     await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: update });

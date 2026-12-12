@@ -191,7 +191,7 @@ export async function fetchPage(url) {
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
-    return { title: decode(title), text: decode([desc, body].filter(Boolean).join('\n\n')).slice(0, 30000) };
+    return { title: decode(title), desc: decode(desc), text: decode([desc, body].filter(Boolean).join('\n\n')).slice(0, 30000) };
   } catch {
     return { title: '', text: '' };
   } finally {
@@ -206,6 +206,33 @@ export const decode = (s) => s
   .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
   .replace(/&amp;/g, '&');
 
+// רשתות חברתיות שחוסמות צפייה בלי התחברות: אפשר לקרוא רק את הטקסט שהיוצר כתב (caption)
+const SOCIAL = [
+  [/(^|\.)instagram\.com$/, 'Instagram'],
+  [/(^|\.)tiktok\.com$/, 'TikTok'],
+  [/(^|\.)(facebook\.com|fb\.watch)$/, 'Facebook'],
+];
+
+export function socialPlatform(url) {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return SOCIAL.find(([re]) => re.test(host))?.[1] || '';
+  } catch { return ''; }
+}
+
+// מתוך "שם באינסטגרם: "הטקסט"" או "120 לייקים - שם בתאריך: "הטקסט"" מוציאים את השם ואת הטקסט
+export function parseCaption(title, desc) {
+  const grab = (s) => {
+    const m = (s || '').match(/^([\s\S]*?):\s*["“]([\s\S]+)["”]\s*\.?\s*$/);
+    return m ? { head: m[1].trim(), text: m[2].trim() } : null;
+  };
+  const a = grab(desc);
+  const b = grab(title);
+  const text = [a?.text, b?.text].filter(Boolean).sort((x, y) => y.length - x.length)[0] || '';
+  const author = (b?.head || '').replace(/\s*(on Instagram|באינסטגרם|on TikTok|בטיקטוק|on Facebook|בפייסבוק)\s*$/i, '').trim();
+  return { author: author.slice(0, 80), caption: text.slice(0, 5000) };
+}
+
 // קריאת התוכן של פריט, כדי לשלוח אותו ל-Gemini
 const INLINE_LIMIT = 14 * 1024 * 1024; // מעל זה שולחים דרך שירות הקבצים של Gemini
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -216,9 +243,22 @@ export async function readItem(token, item) {
   let pageText = '';
   let pageTitle = '';
   let source = '';
+  let social = null;
+  const platform = item.kind === 'link' ? socialPlatform(item.url) : '';
   if (item.kind === 'youtube') {
     parts.push({ fileData: { fileUri: item.url } });
     source = `סרטון YouTube: ${item.url}`;
+  } else if (platform) {
+    const page = await fetchPage(item.url);
+    const { author, caption } = parseCaption(page.title, page.desc);
+    social = { platform, author, caption };
+    pageText = caption;
+    pageTitle = author ? `${author} ב-${platform}` : `פוסט ב-${platform}`;
+    source = `פוסט ב-${platform}: ${item.url}\nהיוצר: ${author || 'לא ידוע'}\n`
+      + `אין גישה לסרטון או לתמונה עצמם, רק לטקסט שהיוצר כתב מתחת לפוסט (caption). זה התוכן היחיד שיש לך, ומותר לסכם ממנו.\n`
+      + `כתוב כותרת קצרה בעברית (עד 8 מילים) שאומרת על מה הפוסט, לא העתקה של הטקסט. התקציר: 2 עד 3 משפטים ממה שכתוב בטקסט, בלי האשטגים.\n`
+      + `סמן content_read כ-true אם יש בטקסט מספיק מידע כדי להבין על מה הפוסט. אם הטקסט ריק או רק האשטגים ואימוג'י, סמן false.`;
+    parts.push({ text: caption ? `הטקסט של הפוסט:\n${caption}` : '(לא הצלחתי לקרוא את הטקסט של הפוסט)' });
   } else if (item.kind === 'link') {
     const page = await fetchPage(item.url);
     pageText = page.text;
@@ -243,5 +283,5 @@ export async function readItem(token, item) {
       parts.push({ inlineData: { mimeType: type, data: buf.toString('base64') } });
     }
   }
-  return { parts, pageText, pageTitle, source };
+  return { parts, pageText, pageTitle, source, social };
 }

@@ -54,15 +54,19 @@
       $('title').textContent = item.title || item.url || 'פריט בלי כותרת';
 
       const tags = Array.isArray(item.tags) ? item.tags : [];
-      const canRetry = item.ai_state === 'failed' || isStuck(item);
+      // פוסט ברשת חברתית שסוכם רק חלקית: אפשר לסכם מחדש מהטקסט של הפוסט
+      const socialPartial = item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+      const canRetry = item.ai_state === 'failed' || isStuck(item) || socialPartial;
       const summary = item.ai_state === 'failed'
           ? '<p class="msg error">⚠ לא הצלחתי לסכם את הפריט.</p>'
           : item.ai_state === 'pending' && !item.summary
           ? `<p class="meta">${ICONS.clock} מעבד... התקציר יופיע כאן אחרי שה-AI יסיים.</p>`
           : item.summary
-          ? `<div class="card soft"><p>${esc(item.summary)}</p></div>${item.ai_state === 'partial' ? '<p class="meta">ℹ התקציר נכתב רק מהכותרת, כי לא הייתה גישה לתוכן עצמו.</p>' : ''}`
+          ? `<div class="card soft"><p>${esc(item.summary)}</p></div>${item.ai_state === 'partial' ? (socialPartial
+            ? '<p class="meta">ℹ התקציר נכתב מהטקסט של הפוסט, בלי לצפות בסרטון עצמו. לסיכום מלא של הסרטון: הורד אותו ושמור אותו כקובץ במסך השמירה.</p>'
+            : '<p class="meta">ℹ התקציר נכתב רק מהכותרת, כי לא הייתה גישה לתוכן עצמו.</p>') : ''}`
           : '';
-      const retry = canRetry ? '<button class="btn secondary" id="retry">נסה שוב</button><p id="retry-msg" class="msg" role="status"></p>' : '';
+      const retry = canRetry ? `<button class="btn secondary" id="retry">${socialPartial ? 'סכם מחדש' : 'נסה שוב'}</button><p id="retry-msg" class="msg" role="status"></p>` : '';
 
       $('content').innerHTML = `
         <p class="meta">${kindIcon(item)} תאריך שמירה: ${formatDate(item.created_at)}</p>
