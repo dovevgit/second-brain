@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1F7479">
+  <meta name="theme-color" content="#1F7479" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11141D" media="(prefers-color-scheme: dark)">
   <title>דף פריט | ספריית הידע שלי</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-v2-192.png">
@@ -103,6 +104,9 @@
           <p id="edit-msg" class="msg" role="status"></p>
         </form>
 
+        <h2>אוספים</h2>
+        <div id="collections"><p class="meta">טוען...</p></div>
+
         <h2>סטטוס</h2>
         <div class="status-group" role="radiogroup" aria-label="סטטוס">
           ${STATUSES.map((st) => `<label class="radio"><input type="radio" name="status" value="${st.id}" ${item.status === st.id ? 'checked' : ''}><span>${st.label}</span></label>`).join('')}
@@ -128,6 +132,7 @@
 
       $('open').addEventListener('click', () => openSource(item));
       if (item.ai_state !== 'pending') loadSkills(item);
+      loadCollections(item);
       wireManage(item);
       if (canRetry) $('retry').addEventListener('click', async () => {
         $('retry').disabled = true;
@@ -141,6 +146,53 @@
       $('delete').addEventListener('click', () => { $('confirm').hidden = false; $('delete').hidden = true; $('confirm-no').focus(); });
       $('confirm-no').addEventListener('click', () => { $('confirm').hidden = true; $('delete').hidden = false; });
       $('confirm-yes').addEventListener('click', () => deleteItem(item));
+    }
+
+    // ---- אוספים: לכל פריט אפשר לבחור כמה אוספים ----
+    async function loadCollections(item) {
+      const box = $('collections');
+      if (!box) return;
+      const [{ data: cols, error: e1 }, { data: links, error: e2 }] = await Promise.all([
+        supabase.from('collections').select('id, name').order('name'),
+        supabase.from('collection_items').select('collection_id').eq('item_id', item.id),
+      ]);
+      if (e1 || e2) { box.innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את האוספים.</p>'; return; }
+      const inSet = new Set((links || []).map((l) => l.collection_id));
+      box.innerHTML = `
+        <div class="status-group" role="group" aria-label="אוספים">
+          ${(cols || []).map((c) => `<label class="radio"><input type="checkbox" data-col="${c.id}" ${inSet.has(c.id) ? 'checked' : ''}><span>${esc(c.name)}</span></label>`).join('')}
+          <button class="link-btn" type="button" id="col-new-open">+ אוסף חדש</button>
+        </div>
+        <form id="col-new" class="row col-new" hidden>
+          <label for="col-name" class="sr-only">שם האוסף</label>
+          <input id="col-name" type="text" maxlength="60" placeholder="למשל: להראות ללקוח">
+          <button class="btn" type="submit">הוספה</button>
+        </form>
+        <p id="col-msg" class="msg" role="status"></p>`;
+      box.querySelectorAll('[data-col]').forEach((cb) => cb.addEventListener('change', async () => {
+        const { error } = cb.checked
+          ? await supabase.from('collection_items').insert({ collection_id: cb.dataset.col, item_id: item.id })
+          : await supabase.from('collection_items').delete().eq('collection_id', cb.dataset.col).eq('item_id', item.id);
+        if (error) { cb.checked = !cb.checked; flash($('col-msg'), false); return; }
+        flash($('col-msg'), true, cb.checked ? 'נוסף לאוסף' : 'הוסר מהאוסף');
+      }));
+      $('col-new-open').addEventListener('click', () => { $('col-new').hidden = false; $('col-name').focus(); });
+      $('col-new').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = $('col-name').value.trim();
+        if (!name) return;
+        const existing = (cols || []).find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+        let colId = existing?.id;
+        if (!colId) {
+          const { data, error } = await supabase.from('collections').insert({ name }).select('id').single();
+          if (error) { flash($('col-msg'), false); return; }
+          colId = data.id;
+        }
+        const { error } = await supabase.from('collection_items').upsert({ collection_id: colId, item_id: item.id }, { onConflict: 'collection_id,item_id', ignoreDuplicates: true });
+        if (error) { flash($('col-msg'), false); return; }
+        await loadCollections(item);
+        flash($('col-msg'), true, `נוסף לאוסף "${name}"`);
+      });
     }
 
     // ---- סקילים שהוזכרו בפריט ----

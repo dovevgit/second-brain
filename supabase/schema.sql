@@ -122,3 +122,7 @@ create policy library_files_delete on storage.objects
 -- 7. אהבתי: סימון פריט כדי לזכור לחזור אליו
 alter table public.library_items add column if not exists favorite boolean not null default false;
 create index if not exists library_items_user_favorite_idx on public.library_items (user_id, created_at desc) where favorite;
+
+-- 8. אוספים: רשימות שהמשתמש בוחר בעצמו (הוחל במסד ב-14.12.2026, הגרסה המלאה עם ההרשאות במיגרציה "collections")
+--    collections (id, user_id, name, created_at), collection_items (collection_id, item_id, user_id, created_at)
+--    וגם skills.my_note: הערה אישית לסקיל בארגז הכלים

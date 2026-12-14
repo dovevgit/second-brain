@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1F7479">
+  <meta name="theme-color" content="#1F7479" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11141D" media="(prefers-color-scheme: dark)">
   <title>נושאים | ספריית הידע שלי</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-v2-192.png">
@@ -47,6 +48,7 @@
     const COLS = 'id, kind, url, file_type, title, summary, topic, status, favorite, ai_state, created_at, updated_at';
     const NO_TOPIC = 'בלי נושא';
     const topic = new URLSearchParams(location.search).get('t');
+    const collectionId = new URLSearchParams(location.search).get('c');
     let status = '';
     let type = '';
     const byType = (rows) => (type ? rows.filter((r) => itemType(r) === type) : rows);
@@ -62,14 +64,77 @@
       const counts = new Map();
       data.forEach((r) => counts.set(r.topic || NO_TOPIC, (counts.get(r.topic || NO_TOPIC) || 0) + 1));
       const sorted = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'he'));
-      $('list').innerHTML = sorted.length
+      const colsHtml = await collectionsStrip();
+      $('list').innerHTML = colsHtml + '<h2 class="list-sub">נושאים</h2>' + (sorted.length
         ? sorted.map(([name, n]) => `
             <a class="card item-card topic-card" href="topics.html?t=${encodeURIComponent(name)}">
               <span class="kind-icon ${topicStyle(name).color}">${topicStyle(name).icon}</span>
               <span class="item-body"><span class="item-title">${esc(name)}</span><span class="meta">${n === 1 ? 'פריט אחד' : `${n} פריטים`}</span></span>
               <span class="chev">${ICONS.back}</span>
             </a>`).join('')
-        : '<p class="meta">אין פריטים עם הסטטוס הזה.</p>';
+        : '<p class="meta">אין פריטים עם הסטטוס הזה.</p>');
+      $('col-add')?.addEventListener('click', addCollection);
+    }
+
+    // ---- אוספים ----
+    async function collectionsStrip() {
+      const [{ data: cols }, { data: links }] = await Promise.all([
+        supabase.from('collections').select('id, name').order('name'),
+        supabase.from('collection_items').select('collection_id'),
+      ]);
+      const counts = new Map();
+      (links || []).forEach((l) => counts.set(l.collection_id, (counts.get(l.collection_id) || 0) + 1));
+      return `<h2 class="list-sub">האוספים שלי</h2>
+        <div class="col-strip">
+          ${(cols || []).map((c) => `<a class="col-chip" href="topics.html?c=${c.id}">📁 ${esc(c.name)} <span class="col-count">${counts.get(c.id) || 0}</span></a>`).join('')}
+          <button class="col-chip add" type="button" id="col-add">+ אוסף חדש</button>
+        </div>
+        ${(cols || []).length ? '' : '<p class="meta">אוסף הוא רשימה שאתה בוחר בעצמו, למשל "להראות ללקוח". מוסיפים פריט לאוסף מתוך הדף של הפריט.</p>'}`;
+    }
+
+    async function addCollection() {
+      const name = (prompt('שם האוסף החדש:') || '').trim().slice(0, 60);
+      if (!name) return;
+      const { error } = await supabase.from('collections').insert({ name });
+      if (error) { alert(error.code === '23505' ? 'כבר יש אוסף בשם הזה.' : 'לא הצלחתי ליצור את האוסף. נסה שוב.'); return; }
+      showTopics();
+    }
+
+    async function showCollection(id) {
+      $('back').hidden = false;
+      $('tools').hidden = true;
+      const { data: col } = await supabase.from('collections').select('id, name').eq('id', id).maybeSingle();
+      if (!col) { $('title').textContent = 'אוסף'; $('list').innerHTML = '<p class="msg error">⚠ האוסף לא נמצא. אולי הוא נמחק.</p>'; return; }
+      $('title').textContent = `📁 ${col.name}`;
+      const { data: links } = await supabase.from('collection_items').select('item_id, created_at').eq('collection_id', id).order('created_at', { ascending: false });
+      const ids = (links || []).map((l) => l.item_id);
+      let rows = [];
+      if (ids.length) {
+        const { data } = await supabase.from('library_items').select(COLS).in('id', ids);
+        const order = new Map(ids.map((x, i) => [x, i]));
+        rows = (data || []).sort((a, b) => order.get(a.id) - order.get(b.id));
+      }
+      $('list').innerHTML = `
+        <div class="row col-actions">
+          <button class="btn secondary" id="col-rename">✎ שינוי שם</button>
+          <button class="btn secondary" id="col-delete">🗑 מחיקת האוסף</button>
+        </div>
+        <p class="meta">${rows.length ? (rows.length === 1 ? 'פריט אחד' : `${rows.length} פריטים`) : 'האוסף ריק. מוסיפים פריט מתוך הדף של הפריט, בחלק "אוספים".'}</p>
+        ${rows.map(itemCard).join('')}`;
+      markNoSkills($('list'), rows);
+      $('col-rename').addEventListener('click', async () => {
+        const name = (prompt('שם חדש לאוסף:', col.name) || '').trim().slice(0, 60);
+        if (!name || name === col.name) return;
+        const { error } = await supabase.from('collections').update({ name }).eq('id', id);
+        if (error) return alert(error.code === '23505' ? 'כבר יש אוסף בשם הזה.' : 'לא הצלחתי לשנות את השם.');
+        showCollection(id);
+      });
+      $('col-delete').addEventListener('click', async () => {
+        if (!confirm(`למחוק את האוסף "${col.name}"? הפריטים עצמם לא יימחקו, רק הרשימה.`)) return;
+        const { error } = await supabase.from('collections').delete().eq('id', id);
+        if (error) return alert('לא הצלחתי למחוק את האוסף.');
+        location.href = 'topics.html';
+      });
     }
 
     async function showFlat() {
@@ -98,7 +163,7 @@
       markNoSkills($('list'), rows);
     }
 
-    const refresh = () => (topic ? showTopic(topic) : showTopics());
+    const refresh = () => (collectionId ? showCollection(collectionId) : topic ? showTopic(topic) : showTopics());
 
     // גיבוי: קובץ JSON עם כל הנתונים ועם הנתיבים של הקבצים (לא הקבצים עצמם)
     async function backup() {

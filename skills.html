@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1F7479">
+  <meta name="theme-color" content="#1F7479" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11141D" media="(prefers-color-scheme: dark)">
   <title>סקילים | ספריית הידע שלי</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-v2-192.png">
@@ -25,6 +26,12 @@
       <p id="scan-all-msg" class="msg" role="status"></p>
     </div>
 
+    <div class="tabs" role="tablist" aria-label="תצוגה">
+      <button class="tab" role="tab" id="tab-toolbox" aria-selected="false">🧰 ארגז הכלים שלי</button>
+      <button class="tab active" role="tab" id="tab-all" aria-selected="true">כל הסקילים</button>
+    </div>
+
+    <div id="all-filters">
     <div class="filter-row" role="group" aria-label="סינון לפי סוג" id="kind-filter">
       <button class="chip-btn active" data-kind="">הכול</button>
       <button class="chip-btn" data-kind="official">🟢 רשמי</button>
@@ -37,6 +44,8 @@
       <button class="chip-btn" data-state="installed">התקנתי</button>
       <button class="chip-btn" data-state="not_relevant">לא רלוונטי</button>
       <button class="chip-btn" data-state="">הכול</button>
+    </div>
+
     </div>
 
     <div id="list" aria-live="polite"><p class="meta">טוען...</p></div>
@@ -52,11 +61,16 @@
     let kind = '';
     let state = 'open';
     let rows = [];
+    let view = new URLSearchParams(location.search).get('view') === 'toolbox' ? 'toolbox' : 'all';
     let polls = 0;
+    let scanRunning = false;
     const openIds = new Set(location.hash ? [location.hash.slice(1)] : []);
 
     if (user) {
       renderNav('skills');
+      $('tab-toolbox').addEventListener('click', () => setView('toolbox'));
+      $('tab-all').addEventListener('click', () => setView('all'));
+      if (view === 'toolbox') { $('tab-toolbox').classList.add('active'); $('tab-all').classList.remove('active'); $('all-filters').hidden = true; }
       initScanAll();
       document.querySelectorAll('#kind-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
         document.querySelectorAll('#kind-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
@@ -74,7 +88,7 @@
     async function load() {
       const { data, error } = await supabase
         .from('skills')
-        .select('id, name, kind, what_it_does, explanation, how_it_helps, how_to_get, source_url, draft_skill_md, confidence, check_state, my_state, created_at, vet_state, vet_verdict, vet_worth, vet_report, vetted_at, skill_mentions(what_shown, item_id, library_items(id, title, url))')
+        .select('id, name, kind, what_it_does, explanation, how_it_helps, how_to_get, source_url, draft_skill_md, confidence, check_state, my_state, my_note, created_at, vet_state, vet_verdict, vet_worth, vet_report, vetted_at, skill_mentions(what_shown, item_id, library_items(id, title, url))')
         .order('created_at', { ascending: false });
       if (error) { $('list').innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הסקילים. נסה לרענן.</p>'; return; }
       rows = data || [];
@@ -83,7 +97,68 @@
       if (rows.some((r) => r.check_state === 'pending' || r.vet_state === 'pending') && polls++ < 40) setTimeout(load, 6000);
     }
 
+    // ---- ארגז הכלים שלי: הסקילים שסימנתי "התקנתי", עם מתי להשתמש בכל אחד ----
+    function setView(v) {
+      view = v;
+      $('tab-toolbox').classList.toggle('active', v === 'toolbox');
+      $('tab-all').classList.toggle('active', v === 'all');
+      $('tab-toolbox').setAttribute('aria-selected', String(v === 'toolbox'));
+      $('tab-all').setAttribute('aria-selected', String(v === 'all'));
+      $('all-filters').hidden = v === 'toolbox';
+      const url = new URL(location.href);
+      v === 'toolbox' ? url.searchParams.set('view', 'toolbox') : url.searchParams.delete('view');
+      history.replaceState(null, '', url.pathname + url.search);
+      draw();
+    }
+
+    function drawToolbox() {
+      const mine = rows.filter((r) => r.my_state === 'installed').sort((a, b) => a.name.localeCompare(b.name, 'he'));
+      if (!mine.length) {
+        $('list').innerHTML = `<div class="card soft"><p><strong>ארגז הכלים ריק.</strong></p><p class="meta">כשתתקין סקיל, לחץ עליו "✓ התקנתי" בלשונית "כל הסקילים", והוא יופיע כאן עם הסבר מתי להשתמש בו.</p></div>`;
+        return;
+      }
+      $('list').innerHTML = `<p class="meta">${mine.length === 1 ? 'סקיל אחד מותקן' : `${mine.length} סקילים מותקנים`}. בכל אחד: מה הוא עושה, מתי להשתמש בו, והערה שלך.</p>` + mine.map((s) => `
+        <article class="card tool-card">
+          <div class="skill-top">
+            <h2 class="skill-name" dir="auto">🧰 ${esc(s.name)}</h2>
+            ${kindBadge(s.kind)}
+          </div>
+          ${s.explanation || s.what_it_does ? `<p><strong>מה הוא עושה:</strong> ${esc(firstPara(s.explanation || s.what_it_does))}</p>` : ''}
+          ${s.how_it_helps ? `<p><strong>מתי להשתמש:</strong> ${esc(firstPara(s.how_it_helps))}</p>` : ''}
+          ${s.how_to_get ? `<details><summary>איך מפעילים</summary><p class="pre">${esc(s.how_to_get)}</p></details>` : ''}
+          <label class="small-label" for="n-${s.id}">ההערה שלי (למשל: "להשתמש כשבונים אתר ללקוח")</label>
+          <textarea id="n-${s.id}" rows="2" maxlength="1000" data-note="${s.id}">${esc(s.my_note || '')}</textarea>
+          <p class="msg" role="status" id="nm-${s.id}"></p>
+          <a class="link-btn" href="skills.html#${s.id}" data-full="${s.id}">לכרטיס המלא ←</a>
+        </article>`).join('');
+      document.querySelectorAll('[data-note]').forEach((t) => {
+        let timer;
+        t.addEventListener('input', () => {
+          clearTimeout(timer);
+          timer = setTimeout(async () => {
+            const id = t.dataset.note;
+            const { error } = await supabase.from('skills').update({ my_note: t.value.slice(0, 1000) }).eq('id', id);
+            const m = $(`nm-${id}`);
+            m.className = error ? 'msg error' : 'msg ok';
+            m.textContent = error ? '⚠ לא הצלחתי לשמור את ההערה.' : '✓ נשמר';
+            const row = rows.find((r) => r.id === id); if (row && !error) row.my_note = t.value;
+            if (!error) setTimeout(() => { if (m.textContent === '✓ נשמר') m.textContent = ''; }, 2000);
+          }, 700);
+        });
+      });
+      document.querySelectorAll('[data-full]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        openIds.add(a.dataset.full);
+        state = '';
+        document.querySelectorAll('#state-filter .chip-btn').forEach((x) => x.classList.toggle('active', x.dataset.state === ''));
+        history.replaceState(null, '', `skills.html#${a.dataset.full}`);
+        setView('all');
+      }));
+    }
+    function firstPara(t) { const p = String(t).split(/\n\s*\n/)[0]; return p.length > 400 ? `${p.slice(0, 400)}…` : p; }
+
     function draw() {
+      if (view === 'toolbox') return drawToolbox();
       const list = rows.filter((r) => (!kind || r.kind === kind)
         && (state === '' || (state === 'open' ? r.my_state === 'new' : r.my_state === state)));
       if (!rows.length) {
@@ -269,7 +344,6 @@
     }
 
     // ---- בדיקה מקיפה: חיפוש סקילים בכל הפריטים שעוד לא נבדקו ----
-    let scanRunning = false;
     async function initScanAll() {
       const { data, error } = await supabase.from('library_items').select('id, title').is('skills_scanned_at', null).order('created_at');
       if (error || !data?.length) { $('scan-all').hidden = true; return; }
