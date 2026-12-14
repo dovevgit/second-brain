@@ -1,0 +1,96 @@
+<svg viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <defs>
+    <linearGradient id="brain-grad" x1="263" y1="195" x2="754" y2="572" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69BFFA" />
+      <stop offset=".46" stop-color="#A89AF0" />
+      <stop offset="1" stop-color="#43D5C4" />
+    </linearGradient>
+    <linearGradient id="cover-grad" x1="512" y1="758" x2="512" y2="951" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D98EE" />
+      <stop offset="1" stop-color="#6665CA" />
+    </linearGradient>
+    <linearGradient id="left-under-grad" x1="135" y1="727" x2="491" y2="910" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#83CDF5" />
+      <stop offset=".58" stop-color="#AEA6EF" />
+      <stop offset="1" stop-color="#E0D9FC" />
+    </linearGradient>
+    <linearGradient id="right-under-grad" x1="543" y1="904" x2="904" y2="734" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B6BEF6" />
+      <stop offset=".55" stop-color="#77CCEC" />
+      <stop offset="1" stop-color="#76E3D1" />
+    </linearGradient>
+    <linearGradient id="left-page-grad" x1="140" y1="631" x2="507" y2="867" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#85D5F5" />
+      <stop offset=".54" stop-color="#B9B3F4" />
+      <stop offset="1" stop-color="#E9E5FF" />
+    </linearGradient>
+    <linearGradient id="right-page-grad" x1="561" y1="832" x2="870" y2="621" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C7DCFC" />
+      <stop offset=".52" stop-color="#94E1EF" />
+      <stop offset="1" stop-color="#79E7D1" />
+    </linearGradient>
+    <linearGradient id="rise-grad" x1="332" y1="505" x2="667" y2="729" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B7A0F2" />
+      <stop offset=".48" stop-color="#B9CDF9" />
+      <stop offset="1" stop-color="#69DECE" />
+    </linearGradient>
+    <linearGradient id="line-grad" x1="222" y1="247" x2="779" y2="494" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F3EAFF" />
+      <stop offset=".48" stop-color="#EDF8FF" />
+      <stop offset="1" stop-color="#D4FFF4" />
+    </linearGradient>
+    <radialGradient id="node-glow">
+      <stop stop-color="#F1FFFF" stop-opacity=".7" />
+      <stop offset=".48" stop-color="#DCFFFF" stop-opacity=".22" />
+      <stop offset="1" stop-color="#D8FFFF" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <g id="brain">
+    <path d="M321 152C336 77 447 43 506 107C563 42 670 78 689 152C764 139 825 204 818 276C897 310 923 413 853 480C855 550 777 590 695 562C672 593 638 599 607 621C544 667 522 764 510 849C498 748 479 662 421 618C380 585 326 586 298 546C218 575 145 537 151 450C91 393 118 313 186 276C183 198 252 141 321 152Z" fill="url(#brain-grad)" fill-opacity=".86" />
+    <g id="network" stroke="url(#line-grad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M215 341C270 319 310 269 345 216C417 169 473 145 543 154C614 160 640 225 726 246C767 285 780 339 820 376C863 420 843 478 784 510" />
+      <path d="M215 341C244 397 313 358 373 351C420 345 456 351 495 360C451 290 397 241 345 216" />
+      <path d="M543 154C507 213 489 276 495 360C555 291 629 259 726 246C706 309 668 369 670 441C717 405 763 382 820 376" />
+      <path d="M495 360C560 372 615 405 670 441C715 449 754 477 784 510" />
+      <path d="M215 341C164 390 164 465 217 501C251 477 286 466 318 467C374 413 436 380 495 360C473 423 471 484 515 534C555 488 611 452 670 441" />
+      <path d="M318 467C417 492 485 600 503 729" stroke-opacity=".84" stroke-width="9" />
+      <path d="M515 534C529 596 501 663 507 760" stroke-opacity=".64" stroke-width="8" />
+    </g>
+    <path d="M509 802C518 655 597 494 748 532C605 507 535 682 509 852Z" fill="#B4FFF3" fill-opacity=".58" />
+    <g id="node-halos">
+      <circle cx="345" cy="216" r="43" fill="url(#node-glow)" />
+      <circle cx="543" cy="154" r="44" fill="url(#node-glow)" />
+      <circle cx="726" cy="246" r="48" fill="url(#node-glow)" />
+      <circle cx="215" cy="341" r="45" fill="url(#node-glow)" />
+      <circle cx="495" cy="360" r="67" fill="url(#node-glow)" />
+      <circle cx="820" cy="376" r="36" fill="url(#node-glow)" />
+      <circle cx="670" cy="441" r="43" fill="url(#node-glow)" />
+      <circle cx="318" cy="467" r="43" fill="url(#node-glow)" />
+      <circle cx="217" cy="501" r="29" fill="url(#node-glow)" />
+      <circle cx="515" cy="534" r="45" fill="url(#node-glow)" />
+      <circle cx="784" cy="510" r="30" fill="url(#node-glow)" />
+    </g>
+    <g id="nodes" fill="#FAFFFF">
+      <circle cx="345" cy="216" r="23" />
+      <circle cx="543" cy="154" r="24" />
+      <circle cx="726" cy="246" r="27" />
+      <circle cx="215" cy="341" r="25" />
+      <circle cx="495" cy="360" r="41" />
+      <circle cx="820" cy="376" r="20" />
+      <circle cx="670" cy="441" r="24" />
+      <circle cx="318" cy="467" r="23" />
+      <circle cx="217" cy="501" r="15" />
+      <circle cx="515" cy="534" r="25" />
+      <circle cx="784" cy="510" r="16" />
+    </g>
+  </g>
+  <g id="book">
+    <path d="M79 782Q89 766 151 754C278 745 405 796 510 877C624 792 749 747 876 754Q932 763 944 781L1000 913Q1005 930 987 923C834 855 693 868 570 915C546 963 478 964 449 919C327 864 178 855 36 923Q18 929 25 912Z" fill="url(#cover-grad)" />
+    <path d="M124 724C256 712 418 776 510 884L510 909C409 836 257 801 80 853Z" fill="url(#left-under-grad)" />
+    <path d="M900 724C762 713 608 779 510 884L510 909C622 829 771 802 944 853Z" fill="url(#right-under-grad)" />
+    <path d="M150 603C158 589 290 598 394 665C466 713 494 786 510 909C406 792 208 683 92 718Z" fill="url(#left-page-grad)" />
+    <path d="M510 909C526 786 559 712 630 665C728 601 858 589 874 603L932 718C811 681 615 793 510 909Z" fill="url(#right-page-grad)" />
+    <path d="M298 546C328 581 380 588 421 618C475 659 497 746 510 835C526 745 546 665 607 621C636 600 675 588 695 562C596 591 530 679 510 790C489 673 423 584 298 546Z" fill="url(#rise-grad)" fill-opacity=".78" />
+    <path d="M510 909C499 804 484 726 454 680C486 733 501 834 510 877C523 799 543 729 571 687C541 745 521 831 510 909Z" fill="#ECFCFF" fill-opacity=".58" />
+  </g>
+</svg>

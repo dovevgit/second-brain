@@ -321,3 +321,7 @@ label.radio, label.btn { font-weight: 500; }
 .check input { width: 18px; height: 18px; margin-top: 3px; flex-shrink: 0; }
 .small-label { font-size: 14px; margin-top: 8px; }
 .vet-again { margin-top: 8px; }
+
+/* לוגו חדש: ספר שהופך למוח */
+.hero { margin: 8px 0 4px; }
+.hero img { width: 150px; max-width: 150px; height: auto; filter: drop-shadow(0 6px 14px rgba(104, 120, 220, 0.18)); }
