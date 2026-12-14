@@ -27,12 +27,31 @@
     }
   ],
   "share_target": {
-    "action": "./save.html",
-    "method": "GET",
+    "action": "./save.html?share-target=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": {
       "title": "title",
       "text": "text",
-      "url": "url"
+      "url": "url",
+      "files": [
+        {
+          "name": "media",
+          "accept": [
+            "video/*",
+            "image/*",
+            "application/pdf",
+            ".pdf",
+            ".mp4",
+            ".mov",
+            ".webm",
+            ".docx",
+            ".pptx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          ]
+        }
+      ]
     }
   },
   "id": "./index.html"

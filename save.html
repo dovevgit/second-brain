@@ -55,7 +55,35 @@
       }
       return '';
     }
-    const fromShare = sharedUrl() || (() => { try { return localStorage.getItem('pendingShare') || ''; } catch { return ''; } })();
+    const shareQ = new URLSearchParams(location.search);
+    const sharedFilesCount = Number(shareQ.get('shared-files') || 0);
+    const shareError = shareQ.get('share-error') === '1';
+    // כששותף קובץ, הטקסט שמגיע איתו (למשל קישור לרילס) לא נשמר כפריט נפרד
+    const fromShare = sharedFilesCount ? '' : sharedUrl() || (() => { try { return localStorage.getItem('pendingShare') || ''; } catch { return ''; } })();
+
+    // קבצים ששותפו מהטלפון מחכים בדפדפן (נשמרו שם על ידי ה-service worker)
+    function openInbox() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('share-inbox', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('files');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function takeSharedFiles() {
+      try {
+        const db = await openInbox();
+        const list = await new Promise((resolve, reject) => {
+          const tx = db.transaction('files', 'readwrite');
+          const store = tx.objectStore('files');
+          const get = store.get('pending');
+          get.onsuccess = () => { store.delete('pending'); resolve(get.result || []); };
+          get.onerror = () => reject(get.error);
+        });
+        db.close();
+        return list.map((f) => new File([f.blob], f.name, { type: f.type || f.blob.type || '' }));
+      } catch { return []; }
+    }
     if (fromShare) { try { localStorage.setItem('pendingShare', fromShare); } catch {} }
     if (location.search) history.replaceState(null, '', location.pathname);
 
@@ -194,7 +222,30 @@
         if (files.length) $('url').value = '';
       });
 
-      // אם הגענו משיתוף, שומרים מיד בלי לחכות ללחיצה
+      if (shareError) msg('⚠ לא הצלחתי לקבל את מה ששיתפת. נסה לשתף שוב, או בחר את הקובץ כאן.', 'error');
+
+      // קבצים ששותפו מהטלפון (למשל סרטון שהורדת מאינסטגרם): מעלים מיד
+      // בודקים תמיד, למקרה שהיה צריך להתחבר קודם והקובץ עדיין מחכה
+      const shared = await takeSharedFiles();
+      if (sharedFilesCount || shared.length) {
+        if (!shared.length) {
+          msg('⚠ הקובץ ששיתפת לא הגיע. נסה לשתף שוב, או בחר אותו כאן בכפתור "בחר קובץ".', 'error');
+        } else {
+          $('save-btn').disabled = true;
+          try {
+            if (shared.length === 1) {
+              msg(`מעלה את הקובץ ששיתפת: ${esc(shared[0].name)}...`);
+              const r = await saveFile(shared[0]);
+              r.error ? msg(`⚠ ${r.error}. אפשר להעלות PDF, מסמכי Word, מצגות PowerPoint, תמונות וסרטונים עד 50MB.`, 'error') : done(r.id);
+            } else {
+              msg(`מעלה ${shared.length} קבצים ששיתפת...`);
+              await saveFiles(shared);
+            }
+          } finally { $('save-btn').disabled = false; }
+        }
+      }
+
+      // אם הגענו משיתוף של קישור, שומרים מיד בלי לחכות ללחיצה
       if (fromShare) {
         try { localStorage.removeItem('pendingShare'); } catch {}
         $('url').value = fromShare;
