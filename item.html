@@ -21,7 +21,7 @@
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, ICONS, kindIcon, itemType, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck, favButton, bindFavButtons } from './js/common.js';
+    import { $, esc, ICONS, kindIcon, itemType, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck, favButton, bindFavButtons, skillsBlocked } from './js/common.js';
     import { kindBadge } from './js/skills.js';
     let polls = 0;
 
@@ -155,7 +155,7 @@
       if (error) { box.innerHTML = '<p class="msg error">⚠ לא הצלחתי לטעון את הסקילים.</p>'; return; }
       const list = (data || []).filter((m) => m.skills);
       // קישור לסרטון ברשת חברתית שלא נקרא: הסקילים נאמרים בסרטון עצמו, שאין אליו גישה
-      const blocked = item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+      const blocked = skillsBlocked(item);
       const hint = blocked
         ? (list.length
           ? '<p class="meta">ℹ אין לי גישה לסרטון עצמו בקישור הזה, רק לכותרת. כדי לנתח את הסקילים שמוצגים בו, הורד את הסרטון ושמור אותו כקובץ במסך השמירה.</p>'
@@ -170,7 +170,7 @@
           </span>
         </a>`).join('');
       box.innerHTML = `
-        ${list.length ? rows : blocked ? '' : '<p class="meta">לא נמצאו סקילים בפריט הזה.</p>'}
+        ${list.length ? rows : !item.skills_scanned_at ? '<p class="meta">❔ עוד לא חיפשתי סקילים בפריט הזה. לחץ על הכפתור למטה.</p>' : blocked ? '' : '<p class="meta">לא נמצאו סקילים בפריט הזה.</p>'}
         ${hint}
         <button class="btn secondary" id="scan">${list.length ? 'חפש שוב סקילים בפריט' : 'חפש סקילים בפריט'}</button>
         <p id="scan-msg" class="msg" role="status">${msg}</p>`;
@@ -190,6 +190,7 @@
         $('scan-msg').textContent = `⚠ ${r.error || 'החיפוש נכשל. נסה שוב.'}`;
         return;
       }
+      item.skills_scanned_at = new Date().toISOString();
       await loadSkills(item, r.skills ? `✓ נמצאו ${r.skills} סקילים. Claude בודקת אותם עכשיו.` : 'לא נמצאו סקילים בפריט.');
     }
 

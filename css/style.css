@@ -350,3 +350,8 @@ label.radio, label.btn { font-weight: 500; }
 .no-skill-box.big strong { font-size: 17px; }
 .no-skill-box.big .btn { margin-top: 4px; text-align: center; text-decoration: none; line-height: 48px; }
 
+/* ---- בדיקה מקיפה של סקילים ---- */
+.scan-all p { margin: 0 0 4px; }
+.progress { height: 8px; margin-top: 12px; border-radius: 999px; background: var(--sand-light); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--teal); transition: width .4s; }
+

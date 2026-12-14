@@ -55,6 +55,8 @@ export default async function handler(req, res) {
       });
       let skills = [];
       try { skills = cleanSkills(JSON.parse(raw).skills); } catch { skills = []; }
+      // מסמנים שהפריט נבדק, גם אם לא נמצא בו אף סקיל
+      await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: { skills_scanned_at: new Date().toISOString() } });
       if (!skills.length) return res.status(200).json({ ok: true, skills: 0 });
       const toCheck = await saveSkills(token, id, skills);
       waitUntil((async () => { for (const sid of toCheck) await checkSkill(token, sid); })());

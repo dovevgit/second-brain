@@ -18,6 +18,13 @@
   <main class="page with-nav">
     <p class="meta">סקילים שהוזכרו בסרטונים ובקישורים ששמרת: מה הם עושים, האם Claude מכירה אותם, ואיך הם יכולים לעזור לך.</p>
 
+    <div class="card scan-all" id="scan-all" hidden>
+      <p id="scan-all-text"></p>
+      <button class="btn" id="scan-all-btn">🔎 חפש סקילים בכל הפריטים שעוד לא נבדקו</button>
+      <div class="progress" id="scan-progress" hidden><span id="scan-bar"></span></div>
+      <p id="scan-all-msg" class="msg" role="status"></p>
+    </div>
+
     <div class="filter-row" role="group" aria-label="סינון לפי סוג" id="kind-filter">
       <button class="chip-btn active" data-kind="">הכול</button>
       <button class="chip-btn" data-kind="official">🟢 רשמי</button>
@@ -50,6 +57,7 @@
 
     if (user) {
       renderNav('skills');
+      initScanAll();
       document.querySelectorAll('#kind-filter .chip-btn').forEach((b) => b.addEventListener('click', () => {
         document.querySelectorAll('#kind-filter .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
         kind = b.dataset.kind; draw();
@@ -258,6 +266,41 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         say(true, `✓ הקובץ ירד. ${INSTALL_STEPS}`);
       }
+    }
+
+    // ---- בדיקה מקיפה: חיפוש סקילים בכל הפריטים שעוד לא נבדקו ----
+    let scanRunning = false;
+    async function initScanAll() {
+      const { data, error } = await supabase.from('library_items').select('id, title').is('skills_scanned_at', null).order('created_at');
+      if (error || !data?.length) { $('scan-all').hidden = true; return; }
+      $('scan-all').hidden = false;
+      $('scan-all-text').textContent = `יש ${data.length} פריטים שעוד לא חיפשתי בהם סקילים (רובם נשמרו לפני שהיכולת הזו נוספה). החיפוש לוקח בערך חצי דקה לפריט, ואפשר להמשיך להשתמש באפליקציה בזמן הזה, כל עוד הדף הזה פתוח.`;
+      $('scan-all-btn').onclick = () => scanAll(data);
+    }
+
+    async function scanAll(items) {
+      if (scanRunning) return;
+      scanRunning = true;
+      $('scan-all-btn').disabled = true;
+      $('scan-progress').hidden = false;
+      let found = 0, failed = 0;
+      for (let i = 0; i < items.length; i++) {
+        $('scan-all-msg').className = 'msg';
+        $('scan-all-msg').textContent = `בודק ${i + 1} מתוך ${items.length}: ${items[i].title || ''}`;
+        $('scan-bar').style.width = `${Math.round((i / items.length) * 100)}%`;
+        const r = await callApi('/api/skills', { mode: 'scan', id: items[i].id }).catch(() => ({ ok: false }));
+        if (r.ok) found += r.skills || 0; else failed++;
+      }
+      $('scan-bar').style.width = '100%';
+      $('scan-all-msg').className = failed ? 'msg error' : 'msg ok';
+      $('scan-all-msg').textContent = `✓ הבדיקה הסתיימה. נמצאו ${found} סקילים${failed ? `. ב-${failed} פריטים החיפוש נכשל, ואפשר ללחוץ שוב כדי לנסות אותם מחדש` : ''}.`;
+      scanRunning = false;
+      $('scan-all-btn').disabled = false;
+      await load();
+      const msg = $('scan-all-msg').textContent;
+      await initScanAll();
+      if (!$('scan-all').hidden) $('scan-all-msg').textContent = msg;
+      else { $('scan-all').hidden = false; $('scan-all-text').textContent = ''; $('scan-all-btn').hidden = true; $('scan-progress').hidden = true; $('scan-all-msg').textContent = msg; }
     }
   </script>
 </body>

@@ -205,7 +205,8 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload();
 
 // ---- סימון "אין סקיל" ----
 // סרטון ברשת חברתית שלא הייתה אליו גישה (רק הכותרת נקראה): אי אפשר לדעת אילו סקילים הוצגו בו
-export const skillsBlocked = (item) => item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+const SOCIAL = /^https?:\/\/([^/]+\.)?(instagram\.com|tiktok\.com|facebook\.com|fb\.watch)\//i;
+export const skillsBlocked = (item) => item.kind === 'link' && itemType(item) === 'video' && SOCIAL.test(item.url || '');
 
 export const NO_SKILL_BOX = '<span class="no-skill-box">⬇ אין סקיל: צריך להוריד את הסרטון</span>';
 

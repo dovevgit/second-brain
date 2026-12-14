@@ -141,13 +141,15 @@ export default async function handler(req, res) {
       topic: parsed.topic,
       content_text: contentText,
       ai_state: parsed.content_read && !social ? 'done' : 'partial',
+      skills_scanned_at: new Date().toISOString(),
       ...(embedding ? { embedding } : {}),
     };
     await db(token, `library_items?id=eq.${id}`, { method: 'PATCH', body: update });
 
     // 6. סקילים של Claude שהוזכרו: שומרים, ובודקים כל אחד ברקע אחרי שהתשובה נשלחה
     let skillsFound = 0;
-    if (parsed.content_read && parsed.skills.length) {
+    // גם כשקראנו רק את הטקסט של פוסט (בלי הסרטון), סקילים שכתובים בטקסט נשמרים
+    if (parsed.skills.length) {
       try {
         const toCheck = await saveSkills(token, id, parsed.skills);
         skillsFound = parsed.skills.length;
