@@ -376,9 +376,11 @@ label.radio, label.btn { font-weight: 500; }
 .tool-card textarea { margin-top: 4px; }
 
 
-/* ---- מצב כהה (dark mode): לפי ההגדרה של הטלפון או המחשב ---- */
+/* ---- מצב כהה (dark mode) ----
+   אוטומטי: לפי ההגדרה של הטלפון או המחשב. אפשר גם לבחור ידנית (כפתור בדף הבית):
+   data-theme="light" או data-theme="dark" על התגית html */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --cream: #11141D;
     --white: #1B2030;
@@ -397,36 +399,92 @@ label.radio, label.btn { font-weight: 500; }
     --error: #FF8A8A;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   }
-  body { background-image: none; }
-  body::before {
+  :root:not([data-theme="light"]) body { background-image: none; }
+  :root:not([data-theme="light"]) body::before {
     background:
       linear-gradient(rgba(12, 14, 24, 0.86), rgba(12, 14, 24, 0.86)),
       url('../icons/bg-mobile.jpg') center / cover no-repeat,
       var(--cream);
   }
-  .app-header { background: rgba(27, 32, 48, 0.92); border-bottom-color: var(--sand); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
-  .ask-bar, .tabs { background: rgba(27, 32, 48, 0.8); }
-  .item-card, .card.soft, .news-card { border-color: var(--sand-light); box-shadow: var(--shadow); }
-  .badge.error, .toast { background: #3A1F25; }
-  .badge.status-important { background: #4A3320; }
-  .badge.kind-official, .vet-banner.ok { background: #1E3A2B; }
-  .badge.kind-capability, .vet-banner.warn { background: #3D3518; }
-  .badge.kind-custom { background: #1E3048; }
-  .vet-banner.bad { background: #452326; }
-  .kind-icon.orange, .kind-icon.sand { color: #1E1610; }
-  .fav-btn { color: #6E7689; }
-  .fav-btn.on { color: #FF6B81; }
-  .fav-filter { border-color: #6B3440; color: #FF8FA0; }
-  .fav-filter.on { background: #E0445C; border-color: #E0445C; color: #FFFFFF; }
-  .no-skill-box { background: #3A2E17; border-color: #C98A2E; color: #F5C87A; }
-  input, textarea { background: var(--white); color: var(--text); border-color: var(--sand); }
-  .hero img { filter: drop-shadow(0 6px 18px rgba(140, 160, 255, 0.28)); }
+  :root:not([data-theme="light"]) .app-header { background: rgba(27, 32, 48, 0.92); border-bottom-color: var(--sand); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  :root:not([data-theme="light"]) .ask-bar, :root:not([data-theme="light"]) .tabs { background: rgba(27, 32, 48, 0.8); }
+  :root:not([data-theme="light"]) .item-card, :root:not([data-theme="light"]) .card.soft, :root:not([data-theme="light"]) .news-card { border-color: var(--sand-light); box-shadow: var(--shadow); }
+  :root:not([data-theme="light"]) .badge.error, :root:not([data-theme="light"]) .toast { background: #3A1F25; }
+  :root:not([data-theme="light"]) .badge.status-important { background: #4A3320; }
+  :root:not([data-theme="light"]) .badge.kind-official, :root:not([data-theme="light"]) .vet-banner.ok { background: #1E3A2B; }
+  :root:not([data-theme="light"]) .badge.kind-capability, :root:not([data-theme="light"]) .vet-banner.warn { background: #3D3518; }
+  :root:not([data-theme="light"]) .badge.kind-custom { background: #1E3048; }
+  :root:not([data-theme="light"]) .vet-banner.bad { background: #452326; }
+  :root:not([data-theme="light"]) .kind-icon.orange, :root:not([data-theme="light"]) .kind-icon.sand { color: #1E1610; }
+  :root:not([data-theme="light"]) .fav-btn { color: #6E7689; }
+  :root:not([data-theme="light"]) .fav-btn.on { color: #FF6B81; }
+  :root:not([data-theme="light"]) .fav-filter { border-color: #6B3440; color: #FF8FA0; }
+  :root:not([data-theme="light"]) .fav-filter.on { background: #E0445C; border-color: #E0445C; color: #FFFFFF; }
+  :root:not([data-theme="light"]) .no-skill-box { background: #3A2E17; border-color: #C98A2E; color: #F5C87A; }
+  :root:not([data-theme="light"]) input, :root:not([data-theme="light"]) textarea { background: var(--white); color: var(--text); border-color: var(--sand); }
+  :root:not([data-theme="light"]) .hero img { filter: drop-shadow(0 6px 18px rgba(140, 160, 255, 0.28)); }
 }
 @media (prefers-color-scheme: dark) and (min-aspect-ratio: 1/1) {
-  body::before {
+  :root:not([data-theme="light"]) body::before {
     background:
       linear-gradient(rgba(12, 14, 24, 0.86), rgba(12, 14, 24, 0.86)),
       url('../icons/bg-desktop.jpg') center / cover no-repeat,
       var(--cream);
   }
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cream: #11141D;
+  --white: #1B2030;
+  --sand-light: #262C3D;
+  --sand: #39405A;
+  --brown-light: #4A5370;
+  --brown: #C9A27A;
+  --teal-light: #1D4547;
+  --teal: #36A8AE;
+  --teal-dark: #23868C;
+  --orange: #F2A55E;
+  --text: #E9EBF2;
+  --text-2: #AAB1C2;
+  --grey: #8B93A6;
+  --success: #6BD69A;
+  --error: #FF8A8A;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme="dark"] body { background-image: none; }
+:root[data-theme="dark"] body::before {
+  background:
+    linear-gradient(rgba(12, 14, 24, 0.86), rgba(12, 14, 24, 0.86)),
+    url('../icons/bg-mobile.jpg') center / cover no-repeat,
+    var(--cream);
+}
+:root[data-theme="dark"] .app-header { background: rgba(27, 32, 48, 0.92); border-bottom-color: var(--sand); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+:root[data-theme="dark"] .ask-bar, :root[data-theme="dark"] .tabs { background: rgba(27, 32, 48, 0.8); }
+:root[data-theme="dark"] .item-card, :root[data-theme="dark"] .card.soft, :root[data-theme="dark"] .news-card { border-color: var(--sand-light); box-shadow: var(--shadow); }
+:root[data-theme="dark"] .badge.error, :root[data-theme="dark"] .toast { background: #3A1F25; }
+:root[data-theme="dark"] .badge.status-important { background: #4A3320; }
+:root[data-theme="dark"] .badge.kind-official, :root[data-theme="dark"] .vet-banner.ok { background: #1E3A2B; }
+:root[data-theme="dark"] .badge.kind-capability, :root[data-theme="dark"] .vet-banner.warn { background: #3D3518; }
+:root[data-theme="dark"] .badge.kind-custom { background: #1E3048; }
+:root[data-theme="dark"] .vet-banner.bad { background: #452326; }
+:root[data-theme="dark"] .kind-icon.orange, :root[data-theme="dark"] .kind-icon.sand { color: #1E1610; }
+:root[data-theme="dark"] .fav-btn { color: #6E7689; }
+:root[data-theme="dark"] .fav-btn.on { color: #FF6B81; }
+:root[data-theme="dark"] .fav-filter { border-color: #6B3440; color: #FF8FA0; }
+:root[data-theme="dark"] .fav-filter.on { background: #E0445C; border-color: #E0445C; color: #FFFFFF; }
+:root[data-theme="dark"] .no-skill-box { background: #3A2E17; border-color: #C98A2E; color: #F5C87A; }
+:root[data-theme="dark"] input, :root[data-theme="dark"] textarea { background: var(--white); color: var(--text); border-color: var(--sand); }
+:root[data-theme="dark"] .hero img { filter: drop-shadow(0 6px 18px rgba(140, 160, 255, 0.28)); }
+@media (min-aspect-ratio: 1/1) {
+  :root[data-theme="dark"] body::before {
+    background:
+      linear-gradient(rgba(12, 14, 24, 0.86), rgba(12, 14, 24, 0.86)),
+      url('../icons/bg-desktop.jpg') center / cover no-repeat,
+      var(--cream);
+  }
+}
+
+/* כפתור בחירת מצב תצוגה */
+.theme-btn { position: absolute; top: 12px; inset-inline-end: 12px; z-index: 5; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--sand); border-radius: 999px; background: var(--white); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); }
+.theme-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.page.home { position: relative; }

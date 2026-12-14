@@ -12,10 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style id="no-tap-highlight">*{-webkit-tap-highlight-color:transparent!important}:focus:not(:focus-visible){outline:none!important}</style>
 </head>
 <body>
-  <main class="page with-nav">
+  <main class="page with-nav home">
     <div class="hero" aria-hidden="true"><img src="icons/logo.svg" alt=""></div>
     <h1 class="home-title">ספריית הידע שלי</h1>
 
@@ -36,7 +37,7 @@
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck, bindFavButtons, markNoSkills } from './js/common.js';
+    import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck, bindFavButtons, markNoSkills, themeButton } from './js/common.js';
 
     registerSW();
     const COLS = 'id, kind, url, file_type, title, summary, topic, status, favorite, ai_state, created_at, updated_at';
@@ -131,6 +132,7 @@
     const user = await requireAuth();
     if (user) {
       renderNav('home');
+      themeButton(document.querySelector('main'));
       watchOnline($('offline'));
       $('search-icon').innerHTML = ICONS.search;
       $('fav-filter').addEventListener('click', () => setFavMode(!favMode));

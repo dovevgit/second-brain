@@ -224,3 +224,37 @@ export async function markNoSkills(container, items) {
   });
 }
 
+// ---- מצב תצוגה: אוטומטי (לפי הטלפון), בהיר או כהה. נשמר במכשיר הזה ----
+const THEMES = [
+  { id: 'auto', label: '🌓 אוטומטי' },
+  { id: 'light', label: '☀️ בהיר' },
+  { id: 'dark', label: '🌙 כהה' },
+];
+function currentTheme() { try { return localStorage.getItem('theme') || 'auto'; } catch { return 'auto'; } }
+export function applyTheme(id) {
+  const root = document.documentElement;
+  if (id === 'light' || id === 'dark') root.dataset.theme = id; else delete root.dataset.theme;
+  try { id === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', id); } catch {}
+  // צבע הפס העליון של הטלפון
+  const dark = id === 'dark' || (id === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = dark ? '#11141D' : '#1F7479'; });
+}
+export function themeButton(container) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'theme-btn';
+  const show = () => {
+    const t = THEMES.find((x) => x.id === currentTheme()) || THEMES[0];
+    btn.textContent = t.label;
+    btn.setAttribute('aria-label', `מצב תצוגה: ${t.label.slice(2).trim()}. לחיצה מחליפה`);
+  };
+  btn.addEventListener('click', () => {
+    const i = THEMES.findIndex((x) => x.id === currentTheme());
+    applyTheme(THEMES[(i + 1) % THEMES.length].id);
+    show();
+  });
+  applyTheme(currentTheme());
+  show();
+  container.prepend(btn);
+}
+
