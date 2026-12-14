@@ -128,9 +128,51 @@ export function aiBadge(item) {
   return '';
 }
 
+// כפתור "אהבתי" (לב): מסמן פריט כדי לזכור לחזור אליו, ולחיצה נוספת מבטלת
+export function favButton(item) {
+  const on = !!item.favorite;
+  return `<button type="button" class="fav-btn${on ? ' on' : ''}" data-fav="${esc(item.id)}" aria-pressed="${on}" aria-label="${on ? 'ביטול אהבתי' : 'אהבתי'}" title="${on ? 'ביטול אהבתי' : 'אהבתי'}">${on ? '♥' : '♡'}</button>`;
+}
+
+export function setFavLook(btn, on) {
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  btn.setAttribute('aria-label', on ? 'ביטול אהבתי' : 'אהבתי');
+  btn.title = on ? 'ביטול אהבתי' : 'אהבתי';
+  btn.textContent = on ? '♥' : '♡';
+}
+
+// מחבר את כל כפתורי הלב בתוך אזור מסוים. onChange נקרא אחרי שמירה מוצלחת.
+export function bindFavButtons(container, supabase, onChange) {
+  container.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-fav]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (btn.disabled) return;
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    setFavLook(btn, on);
+    btn.disabled = true;
+    const { error } = await supabase.from('library_items').update({ favorite: on }).eq('id', btn.dataset.fav);
+    btn.disabled = false;
+    if (error) { setFavLook(btn, !on); alertFav(); return; }
+    onChange?.(btn.dataset.fav, on);
+  });
+}
+
+function alertFav() {
+  let t = document.getElementById('fav-toast');
+  if (!t) { t = document.createElement('p'); t.id = 'fav-toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = '⚠ לא הצלחתי לשמור את הסימון. נסה שוב.';
+  t.hidden = false;
+  setTimeout(() => { t.hidden = true; }, 3000);
+}
+
 export function itemCard(item) {
   const summary = item.summary ? `<p class="summary">${esc(item.summary)}</p>` : '';
   return `
+    <div class="item-wrap">
+    ${favButton(item)}
     <a class="card item-card" href="item.html?id=${encodeURIComponent(item.id)}">
       <span class="kind-icon ${cardColor(item)}" title="${TYPE_LABELS[itemType(item)]}">${cardIcon(item)}</span>
       <span class="item-body">
@@ -139,7 +181,8 @@ export function itemCard(item) {
         ${summary}
         ${statusChip(item)}${aiBadge(item)}
       </span>
-    </a>`;
+    </a>
+    </div>`;
 }
 
 // הודעה כשאין חיבור לאינטרנט
@@ -159,3 +202,24 @@ export function registerSW() {
 // חזרה אחורה (חץ החזרה או כפתור החזרה של הטלפון) מחזירה דף שמור בזיכרון עם נתונים ישנים.
 // במקרה כזה טוענים את הדף מחדש, כדי שהרשימה תציג את הכותרות והתקצירים העדכניים.
 window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+// ---- סימון "אין סקיל" ----
+// סרטון ברשת חברתית שלא הייתה אליו גישה (רק הכותרת נקראה): אי אפשר לדעת אילו סקילים הוצגו בו
+export const skillsBlocked = (item) => item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
+
+export const NO_SKILL_BOX = '<span class="no-skill-box">⬇ אין סקיל: צריך להוריד את הסרטון</span>';
+
+// אחרי שהרשימה מוצגת: מוסיף מלבן "אין סקיל" לפריטים חסומים שלא נמצא בהם אף סקיל
+export async function markNoSkills(container, items) {
+  const blocked = (items || []).filter(skillsBlocked);
+  if (!blocked.length) return;
+  const ids = blocked.map((it) => it.id);
+  const { data, error } = await supabase.from('skill_mentions').select('item_id').in('item_id', ids);
+  if (error) return;
+  const has = new Set((data || []).map((m) => m.item_id));
+  ids.filter((id) => !has.has(id)).forEach((id) => {
+    const card = container.querySelector(`[data-fav="${CSS.escape(id)}"]`)?.closest('.item-wrap')?.querySelector('.item-body');
+    if (card && !card.querySelector('.no-skill-box')) card.insertAdjacentHTML('beforeend', NO_SKILL_BOX);
+  });
+}
+

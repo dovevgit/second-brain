@@ -26,19 +26,46 @@
 
     <p id="offline" class="msg error" hidden>⚠ אין חיבור לאינטרנט. צריך חיבור כדי לשמור ולחפש.</p>
 
-    <h2 id="list-title">פריטים אחרונים</h2>
+    <div class="list-head">
+      <h2 id="list-title">פריטים אחרונים</h2>
+      <button type="button" class="fav-filter" id="fav-filter" aria-pressed="false">♡ אהבתי</button>
+    </div>
     <div id="items" aria-live="polite"><p class="meta">טוען...</p></div>
   </main>
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck } from './js/common.js';
+    import { $, esc, ICONS, itemCard, requireAuth, renderNav, watchOnline, registerSW, startProcessing, isStuck, bindFavButtons, markNoSkills } from './js/common.js';
 
     registerSW();
-    const COLS = 'id, kind, url, file_type, title, summary, topic, status, ai_state, created_at, updated_at';
+    const COLS = 'id, kind, url, file_type, title, summary, topic, status, favorite, ai_state, created_at, updated_at';
+    let favMode = new URLSearchParams(location.search).get('fav') === '1';
     let pollTimer, polls = 0, retried = new Set();
 
+    // כל הפריטים שסומנו "אהבתי"
+    async function loadFavorites() {
+      $('list-title').textContent = '♥ דברים שאהבתי';
+      const { data, error } = await supabase
+        .from('library_items').select(COLS).eq('favorite', true)
+        .order('created_at', { ascending: false }).limit(200);
+      render(data, error, 'עוד לא סימנת שום דבר. לחץ על הלב ♡ ליד פריט כדי לשמור אותו כאן.');
+    }
+
+    function setFavMode(on) {
+      favMode = on;
+      const b = $('fav-filter');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.textContent = on ? '✕ כל הפריטים' : '♡ אהבתי';
+      const url = new URL(location.href);
+      on ? url.searchParams.set('fav', '1') : url.searchParams.delete('fav');
+      history.replaceState(null, '', url);
+      $('q').value = '';
+      on ? loadFavorites() : loadRecent();
+    }
+
     async function loadRecent() {
+      if (favMode) return loadFavorites();
       $('list-title').textContent = 'פריטים אחרונים';
       const { data, error } = await supabase
         .from('library_items').select(COLS)
@@ -88,6 +115,7 @@
       if (!merged.length && !extra.length) return render([], error, 'לא נמצאו פריטים. נסה מילה אחרת.');
       $('items').innerHTML = merged.map(itemCard).join('') +
         (extra.length ? `<h3 class="related-title">✦ קשור במשמעות</h3>${extra.map(itemCard).join('')}` : '');
+      markNoSkills($('items'), [...merged, ...extra]);
     }
 
     function render(data, error, emptyText) {
@@ -96,6 +124,7 @@
         return;
       }
       $('items').innerHTML = data.length ? data.map(itemCard).join('') : `<p class="meta">${esc(emptyText)}</p>`;
+      markNoSkills($('items'), data);
     }
 
     const user = await requireAuth();
@@ -103,6 +132,15 @@
       renderNav('home');
       watchOnline($('offline'));
       $('search-icon').innerHTML = ICONS.search;
+      $('fav-filter').addEventListener('click', () => setFavMode(!favMode));
+      // ביטול "אהבתי" בתוך הרשימה של אהבתי מוריד את הפריט מהרשימה
+      bindFavButtons($('items'), supabase, (id, on) => {
+        if (favMode && !on && !$('q').value.trim()) {
+          const btn = $('items').querySelector(`[data-fav="${CSS.escape(id)}"]`);
+          btn?.closest('.item-wrap')?.remove();
+          if (!$('items').querySelector('.item-wrap')) loadFavorites();
+        }
+      });
 
       let timer;
       $('q').addEventListener('input', () => {
@@ -116,7 +154,7 @@
         q ? search(q) : loadRecent();
       });
 
-      loadRecent();
+      setFavMode(favMode);
     }
   </script>
 </body>

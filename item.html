@@ -21,7 +21,7 @@
 
   <script type="module">
     import { supabase, callApi } from './js/supabase.js';
-    import { $, esc, ICONS, kindIcon, itemType, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck } from './js/common.js';
+    import { $, esc, ICONS, kindIcon, itemType, aiBadge, formatDate, requireAuth, renderNav, registerSW, startProcessing, isStuck, favButton, bindFavButtons } from './js/common.js';
     import { kindBadge } from './js/skills.js';
     let polls = 0;
 
@@ -46,6 +46,11 @@
         $('content').innerHTML = '<p class="msg error">⚠ לא מצאתי את הפריט. אולי הוא נמחק.</p>';
       } else {
         render(item);
+        bindFavButtons($('content'), supabase, (_id, on) => {
+          item.favorite = on;
+          const l = $('fav-label');
+          if (l) l.textContent = on ? 'סימנת כאהבתי. לחיצה על הלב מבטלת.' : 'לחץ על הלב כדי לסמן "אהבתי" ולזכור לחזור לזה.';
+        });
       }
     }
 
@@ -70,6 +75,7 @@
 
       const fullTitle = item.title || item.url || '';
       $('content').innerHTML = `
+        <div class="fav-row">${favButton(item)}<span class="fav-label" id="fav-label">${item.favorite ? 'סימנת כאהבתי. לחיצה על הלב מבטלת.' : 'לחץ על הלב כדי לסמן "אהבתי" ולזכור לחזור לזה.'}</span></div>
         ${fullTitle.length > 60 ? `<p class="full-title" dir="auto">${esc(fullTitle)}</p>` : ''}
         <p class="meta">${kindIcon(item)} תאריך שמירה: ${formatDate(item.created_at)}</p>
         ${item.topic ? `<p><span class="chip">נושא: ${esc(item.topic)}</span></p>` : ''}
@@ -151,7 +157,9 @@
       // קישור לסרטון ברשת חברתית שלא נקרא: הסקילים נאמרים בסרטון עצמו, שאין אליו גישה
       const blocked = item.ai_state === 'partial' && item.kind === 'link' && itemType(item) === 'video';
       const hint = blocked
-        ? '<p class="meta">ℹ אין לי גישה לסרטון עצמו בקישור הזה, רק לכותרת. כדי לנתח את הסקילים שמוצגים בו, הורד את הסרטון ושמור אותו כקובץ במסך השמירה.</p>'
+        ? (list.length
+          ? '<p class="meta">ℹ אין לי גישה לסרטון עצמו בקישור הזה, רק לכותרת. כדי לנתח את הסקילים שמוצגים בו, הורד את הסרטון ושמור אותו כקובץ במסך השמירה.</p>'
+          : '<div class="no-skill-box big"><strong>⬇ אין סקיל</strong><span>אין לי גישה לסרטון עצמו בקישור הזה, רק לכותרת, ולכן אי אפשר לדעת אילו סקילים הוצגו בו. כדי לקבל את הסקילים: הורד את הסרטון ושמור אותו כקובץ במסך השמירה.</span><a class="btn secondary" href="save.html">למסך השמירה</a></div>')
         : '';
       const rows = list.map((m) => `
         <a class="card item-card skill-mini" href="skills.html#${m.skills.id}">
@@ -162,7 +170,7 @@
           </span>
         </a>`).join('');
       box.innerHTML = `
-        ${list.length ? rows : '<p class="meta">לא נמצאו סקילים בפריט הזה.</p>'}
+        ${list.length ? rows : blocked ? '' : '<p class="meta">לא נמצאו סקילים בפריט הזה.</p>'}
         ${hint}
         <button class="btn secondary" id="scan">${list.length ? 'חפש שוב סקילים בפריט' : 'חפש סקילים בפריט'}</button>
         <p id="scan-msg" class="msg" role="status">${msg}</p>`;

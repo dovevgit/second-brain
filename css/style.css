@@ -325,3 +325,28 @@ label.radio, label.btn { font-weight: 500; }
 /* לוגו חדש: ספר שהופך למוח */
 .hero { margin: 8px 0 4px; }
 .hero img { width: 150px; max-width: 150px; height: auto; filter: drop-shadow(0 6px 14px rgba(104, 120, 220, 0.18)); }
+
+/* ---- אהבתי ---- */
+.item-wrap { position: relative; }
+.item-wrap .item-card { padding-inline-end: 52px; }
+.fav-btn { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: #B9AEA3; font-size: 26px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.fav-btn:hover { background: rgba(232, 90, 110, 0.08); }
+.fav-btn.on { color: #E0445C; }
+.fav-btn:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.fav-btn:disabled { opacity: .6; }
+.fav-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.fav-row .fav-btn { position: static; background: var(--white); box-shadow: var(--shadow); }
+.fav-label { color: var(--text-2); font-size: 14px; }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 12px; }
+.list-head h2 { margin: 0; }
+.fav-filter { min-height: 40px; padding: 6px 16px; border: 1px solid #F2B8C2; border-radius: 999px; background: var(--white); color: #C2334B; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fav-filter.on { background: #E0445C; border-color: #E0445C; color: var(--white); }
+.fav-filter:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.toast { position: fixed; bottom: calc(88px + env(safe-area-inset-bottom)); inset-inline: 16px; max-width: 448px; margin: 0 auto; padding: 12px 16px; border-radius: 12px; background: #FBE9E9; color: var(--error); box-shadow: var(--shadow); z-index: 20; text-align: center; }
+
+/* ---- מלבן "אין סקיל" ---- */
+.no-skill-box { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 4px 10px; border: 2px solid #E0A040; border-radius: 6px; background: #FFF6E6; color: #8A5300; font-size: 13px; font-weight: 600; }
+.no-skill-box.big { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; font-size: 15px; font-weight: 400; line-height: 1.5; }
+.no-skill-box.big strong { font-size: 17px; }
+.no-skill-box.big .btn { margin-top: 4px; text-align: center; text-decoration: none; line-height: 48px; }
+

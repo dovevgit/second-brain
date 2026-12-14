@@ -118,3 +118,7 @@ drop policy if exists library_files_delete on storage.objects;
 create policy library_files_delete on storage.objects
   for delete to authenticated
   using (bucket_id = 'library-files' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- 7. אהבתי: סימון פריט כדי לזכור לחזור אליו
+alter table public.library_items add column if not exists favorite boolean not null default false;
+create index if not exists library_items_user_favorite_idx on public.library_items (user_id, created_at desc) where favorite;
